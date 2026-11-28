@@ -1,0 +1,58 @@
+import { useEffect, useState } from 'react';
+import { Icon } from '../ui/Icon';
+import { Alert, Button, Card } from '../ui/primitives';
+import { Turnstile, captchaRequired } from './Turnstile';
+import { toAppError } from '../../lib/errors';
+
+export const RESEND_COOLDOWN_SECONDS = 60;
+
+/** "Check your inbox" panel with a rate-limited resend button. */
+export function CheckEmail({ email, onResend, onChangeEmail }: {
+  email: string;
+  onResend: (captchaToken?: string) => Promise<void>;
+  onChangeEmail: () => void;
+}) {
+  const [cooldown, setCooldown] = useState(RESEND_COOLDOWN_SECONDS);
+  const [token, setToken] = useState<string>();
+  const [status, setStatus] = useState<{ tone: 'green' | 'red'; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [resetKey, setResetKey] = useState(0);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [cooldown]);
+
+  async function resend() {
+    setBusy(true);
+    setStatus(null);
+    try {
+      await onResend(token);
+      setStatus({ tone: 'green', text: 'A new link is on its way.' });
+      setCooldown(RESEND_COOLDOWN_SECONDS);
+    } catch (err) {
+      setStatus({ tone: 'red', text: toAppError(err).message });
+    } finally {
+      setBusy(false);
+      setResetKey((k) => k + 1);
+    }
+  }
+
+  return (
+    <Card className="text-center">
+      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-teal-50 text-teal-600"><Icon name="mail" className="h-7 w-7" /></div>
+      <h1 className="mt-4 text-2xl font-bold text-navy-900">Check your inbox</h1>
+      <p className="mt-2 text-slate-600">We sent a secure link to <strong className="text-navy-900">{email}</strong>. Open it on any device to continue. The link expires in one hour and can be used once.</p>
+      <p className="mt-2 text-sm text-slate-500">Can't find it? Check your spam or promotions folder.</p>
+      <div className="mt-6 flex flex-col items-center gap-3">
+        {cooldown <= 0 && <Turnstile onToken={setToken} resetKey={resetKey} />}
+        <Button variant="secondary" onClick={resend} loading={busy} disabled={cooldown > 0 || (captchaRequired() && !token)}>
+          {cooldown > 0 ? `Resend link in ${cooldown}s` : 'Resend link'}
+        </Button>
+        <button className="text-sm font-medium text-brand-700 underline" onClick={onChangeEmail}>Use a different email address</button>
+      </div>
+      {status && <div className="mt-4"><Alert tone={status.tone}>{status.text}</Alert></div>}
+    </Card>
+  );
+}
