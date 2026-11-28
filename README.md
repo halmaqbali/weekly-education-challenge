@@ -1,6 +1,6 @@
 # Weekly Education Knowledge Challenge
 
-A public weekly quiz platform about UNESCO, education and sustainable development. Participants register with their name and email (no password), confirm through a secure link, and answer five multiple-choice questions every week. They get their score straight away and full explanations, with official UNESCO and UN references, once the week closes.
+A public weekly quiz platform about UNESCO, education and sustainable development, in English and Arabic. Participants register with their name and email (no password), confirm through a secure link, and answer five multiple-choice questions every week. They get their score straight away and full explanations, with official UNESCO and UN references, once the week closes.
 
 > This is an independent educational initiative. It does not use the UNESCO logo and does not claim affiliation with UNESCO or the United Nations.
 
@@ -17,6 +17,7 @@ A public weekly quiz platform about UNESCO, education and sustainable developmen
 ## Features
 
 **Participants**
+- English and Arabic: a language switch in the header, full right-to-left layout in Arabic, and questions, answers and explanations shown in the chosen language (English is used where a question has no Arabic version yet). The choice is remembered on the device; `?lang=ar` opens the site in Arabic.
 - Homepage with this week's topic, week number, live countdown (synced to the server clock), previous and upcoming topics, objectives and sign-in.
 - Registration (full name, email, privacy consent, optional notification consent), verification email, resend with cooldown, expired-link handling, magic-link sign-in for returning participants.
 - Distraction-free quiz: participant name, title, question number, progress bar, Previous / Next, Review Answers, Submit with confirmation. Answers save on every click; participants can leave and resume until closing time.
@@ -28,6 +29,7 @@ A public weekly quiz platform about UNESCO, education and sustainable developmen
 
 **Administrators**
 - Overview: registered and verified participants, weekly participants, submissions, average score, completion rate, participation and registration trends.
+- Arabic versions of questions, answer options, explanations and quiz titles are optional fields in the editors and optional `_ar` columns in CSV/JSON import and export. Changing a translation creates a new question version, like any content edit. The admin area itself is in English.
 - Question bank independent of quizzes: create, edit (creates a new version), archive or restore, search and filter by category, topic, difficulty and status, preview, usage history, version history, CSV or JSON import (all-or-nothing with row-level errors), CSV or JSON export.
 - Weekly quizzes: create and schedule in Asia/Muscat time, choose five questions manually or automatically (by topic, category, difficulty, avoiding questions used in recent weeks, least-used first), preview with answers, publish, return to draft, close early, delete drafts. Overlapping schedules are rejected.
 - Participants: name, email, verification status, registration date, quizzes, points, history, deletion.

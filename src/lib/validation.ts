@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { translate } from '../i18n';
 
 /** Mirrors private.clean_full_name() in the database. */
 export const fullNameSchema = z
@@ -46,7 +47,7 @@ export function fieldErrors(error: z.ZodError): FieldErrors {
   const out: FieldErrors = {};
   for (const issue of error.issues) {
     const key = String(issue.path[0] ?? 'form');
-    out[key] ??= issue.message;
+    out[key] ??= translate(issue.message);
   }
   return out;
 }

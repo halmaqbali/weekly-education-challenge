@@ -1,5 +1,8 @@
+import { useI18n } from '../../i18n';
+
 /** Original wordmark for the challenge. Deliberately not based on any UNESCO emblem. */
 export function Logo({ compact = false }: { compact?: boolean }) {
+  const { t } = useI18n();
   return (
     <span className="inline-flex items-center gap-2.5">
       <svg viewBox="0 0 40 40" className="h-9 w-9 shrink-0" aria-hidden="true">
@@ -16,8 +19,8 @@ export function Logo({ compact = false }: { compact?: boolean }) {
       </svg>
       {!compact && (
         <span className="leading-tight">
-          <span className="block font-display text-[15px] font-bold text-navy-900">Weekly Education</span>
-          <span className="block text-xs font-semibold tracking-wide text-teal-600">Knowledge Challenge</span>
+          <span className="block font-display text-[15px] font-bold text-navy-900">{t('Weekly Education')}</span>
+          <span className="block text-xs font-semibold tracking-wide text-teal-600">{t('Knowledge Challenge')}</span>
         </span>
       )}
     </span>

@@ -13,6 +13,7 @@ import { QuestionCard } from '../components/quiz/QuestionCard';
 import { ResultSummary } from '../components/quiz/ResultSummary';
 import { QuizReview } from '../components/quiz/QuizReview';
 import { Countdown } from '../components/quiz/Countdown';
+import { useI18n } from '../i18n';
 
 type View = 'question' | 'review';
 type SaveState = 'idle' | 'saving' | 'saved' | 'error';
@@ -31,6 +32,8 @@ export function QuizPage() {
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [result, setResult] = useState<SubmissionResult | null>(null);
+  const [privacyNeeded, setPrivacyNeeded] = useState(false);
+  const { t, pick } = useI18n();
 
   const applyPayload = useCallback((p: AttemptPayload) => {
     setPayload(p);
@@ -74,9 +77,12 @@ export function QuizPage() {
     try {
       if (acceptPrivacy) await updateProfile({ acceptPrivacy: true });
       applyPayload(await startAttempt(quizId));
+      setPrivacyNeeded(false);
       setView('question');
     } catch (err) {
-      setActionError(toAppError(err).message);
+      const e = toAppError(err);
+      setPrivacyNeeded(/privacy policy|سياسة الخصوصية/i.test(e.message));
+      setActionError(e.message);
     } finally {
       setBusy(false);
     }
@@ -114,12 +120,12 @@ export function QuizPage() {
     }
   }
 
-  if (loading) return <LoadingBlock label="Loading your challenge…" />;
-  if (error) return <Container className="max-w-3xl"><Alert tone="red" title="Something went wrong">{error}</Alert></Container>;
+  if (loading) return <LoadingBlock label={t('Loading your challenge…')} />;
+  if (error) return <Container className="max-w-3xl"><Alert tone="red" title={t('Something went wrong')}>{error}</Alert></Container>;
   if (!quizId || !payload) {
     return (
       <Container className="max-w-3xl">
-        <EmptyState icon="calendar" title="No challenge is available right now">The next weekly challenge will appear here when it opens.</EmptyState>
+        <EmptyState icon="calendar" title={t('No challenge is available right now')}>{t('The next weekly challenge will appear here when it opens.')}</EmptyState>
       </Container>
     );
   }
@@ -130,14 +136,14 @@ export function QuizPage() {
   if (result) {
     return (
       <Container className="max-w-3xl space-y-6">
-        <ResultSummary name={result.participant_name} quizTitle={result.quiz_title} score={result.score}
+        <ResultSummary name={result.participant_name} quizTitle={pick(result.quiz_title, result.quiz_title_ar)} score={result.score}
           maxScore={result.max_score} newAchievements={result.new_achievements} />
-        <Alert tone="blue" title="Correct answers and explanations">
-          To keep the challenge fair, answers are revealed after the quiz closes on {formatDateTime(quiz.closes_at)}.
+        <Alert tone="blue" title={t('Correct answers and explanations')}>
+          {t('To keep the challenge fair, answers are revealed after the quiz closes on {date}.', { date: formatDateTime(quiz.closes_at) })}
         </Alert>
         <div className="flex flex-wrap justify-center gap-3">
-          <ButtonLink to="/dashboard">Go to my dashboard</ButtonLink>
-          <ButtonLink to="/" variant="secondary">Back to home</ButtonLink>
+          <ButtonLink to="/dashboard">{t('Go to my dashboard')}</ButtonLink>
+          <ButtonLink to="/" variant="secondary">{t('Back to home')}</ButtonLink>
         </div>
       </Container>
     );
@@ -147,54 +153,54 @@ export function QuizPage() {
   if (attempt?.status === 'submitted') {
     return (
       <Container className="max-w-3xl space-y-6">
-        <ResultSummary name={name} quizTitle={quiz.title} score={attempt.score ?? 0} maxScore={attempt.max_score} submittedAt={attempt.submitted_at} />
+        <ResultSummary name={name} quizTitle={pick(quiz.title, quiz.title_ar)} score={attempt.score ?? 0} maxScore={attempt.max_score} submittedAt={attempt.submitted_at} />
         {payload.review_available ? (
           <>
-            <h2 className="text-xl font-bold text-navy-900">Review your answers</h2>
+            <h2 className="text-xl font-bold text-navy-900">{t('Review your answers')}</h2>
             <QuizReview questions={questions} />
           </>
         ) : (
-          <Alert tone="blue" title="Review opens after the quiz closes">
-            You'll be able to see the correct answers, explanations and official references after {formatDateTime(quiz.closes_at)}.
+          <Alert tone="blue" title={t('Review opens after the quiz closes')}>
+            {t("You'll be able to see the correct answers, explanations and official references after {date}.", { date: formatDateTime(quiz.closes_at) })}
           </Alert>
         )}
-        <div className="flex justify-center"><ButtonLink to="/dashboard" variant="secondary">My dashboard</ButtonLink></div>
+        <div className="flex justify-center"><ButtonLink to="/dashboard" variant="secondary">{t('My dashboard')}</ButtonLink></div>
       </Container>
     );
   }
 
   // ---- Not started ----------------------------------------------------------
   if (!attempt) {
-    const needsPrivacy = actionError?.includes('privacy policy');
+    const needsPrivacy = privacyNeeded;
     return (
       <Container className="max-w-3xl">
         <Card>
-          <p className="text-sm font-semibold text-teal-600">Week {quiz.week_number} · {quiz.topic}</p>
-          <h1 className="mt-1 text-2xl font-bold text-navy-900 sm:text-3xl">{quiz.title}</h1>
-          <p className="mt-2 text-slate-600">Hello {name}! {quiz.description}</p>
+          <p className="text-sm font-semibold text-teal-600">{t('Week {n}', { n: quiz.week_number })} · {pick(quiz.topic, quiz.topic_ar)}</p>
+          <h1 className="mt-1 text-2xl font-bold text-navy-900 sm:text-3xl">{pick(quiz.title, quiz.title_ar)}</h1>
+          <p className="mt-2 text-slate-600">{t('Hello {name}!', { name })} {pick(quiz.description, quiz.description_ar)}</p>
           {quiz.phase === 'open' && (
             <>
               <ul className="mt-6 grid gap-3 text-sm sm:grid-cols-3">
-                {[['list', '5 multiple-choice questions'], ['clock', 'Progress saves automatically'], ['shield', 'One final submission']].map(([icon, text]) => (
+                {[['list', t('5 multiple-choice questions')], ['clock', t('Progress saves automatically')], ['shield', t('One final submission')]].map(([icon, text]) => (
                   <li key={text} className="flex items-center gap-2 rounded-xl bg-surface p-3 text-navy-800"><Icon name={icon!} className="h-5 w-5 text-teal-600" />{text}</li>
                 ))}
               </ul>
-              <div className="mt-6"><Countdown target={quiz.closes_at} skewMs={skew} label="Time left to take part" /></div>
+              <div className="mt-6"><Countdown target={quiz.closes_at} skewMs={skew} label={t('Time left to take part')} /></div>
               {actionError && !needsPrivacy && <div className="mt-4"><Alert tone="red">{actionError}</Alert></div>}
               {needsPrivacy ? (
                 <div className="mt-6 space-y-3">
-                  <Alert tone="amber">Please accept the <Link to="/privacy" className="underline" target="_blank">privacy policy</Link> to take part.</Alert>
-                  <Button size="lg" onClick={() => begin(true)} loading={busy}>Accept and start</Button>
+                  <Alert tone="amber">{t('Please accept the')} <Link to="/privacy" className="underline" target="_blank">{t('privacy policy')}</Link> {t('to take part.')}</Alert>
+                  <Button size="lg" onClick={() => begin(true)} loading={busy}>{t('Accept and start')}</Button>
                 </div>
               ) : (
                 <Button size="lg" variant="teal" className="mt-6 w-full sm:w-auto" onClick={() => begin()} loading={busy}>
-                  Start Challenge <Icon name="arrowRight" />
+                  {t('Start Challenge')} <Icon name="arrowRight" className="rtl:rotate-180" />
                 </Button>
               )}
             </>
           )}
-          {quiz.phase === 'upcoming' && <div className="mt-6"><Countdown target={quiz.opens_at} skewMs={skew} label="Opens in" /></div>}
-          {quiz.phase === 'closed' && <div className="mt-6"><Alert tone="amber">This quiz closed on {formatDateTime(quiz.closes_at)}. Join next week's challenge!</Alert></div>}
+          {quiz.phase === 'upcoming' && <div className="mt-6"><Countdown target={quiz.opens_at} skewMs={skew} label={t('Opens in')} /></div>}
+          {quiz.phase === 'closed' && <div className="mt-6"><Alert tone="amber">{t("This quiz closed on {date}. Join next week's challenge!", { date: formatDateTime(quiz.closes_at) })}</Alert></div>}
         </Card>
       </Container>
     );
@@ -206,24 +212,24 @@ export function QuizPage() {
     <Container className="max-w-3xl">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="truncate text-sm text-slate-500">Participant: <span className="font-semibold text-navy-900">{name}</span></p>
-          <h1 className="text-lg font-bold text-navy-900 sm:text-xl">{quiz.title}</h1>
+          <p className="truncate text-sm text-slate-500">{t('Participant:')} <span className="font-semibold text-navy-900">{name}</span></p>
+          <h1 className="text-lg font-bold text-navy-900 sm:text-xl">{pick(quiz.title, quiz.title_ar)}</h1>
         </div>
-        <div className="text-right text-xs text-slate-500" aria-live="polite">
-          {saveState === 'saving' && 'Saving…'}
-          {saveState === 'saved' && <span className="text-teal-700">Progress saved</span>}
-          {saveState === 'error' && <span className="text-red-700">Not saved, will retry on submit</span>}
+        <div className="text-end text-xs text-slate-500" aria-live="polite">
+          {saveState === 'saving' && t('Saving…')}
+          {saveState === 'saved' && <span className="text-teal-700">{t('Progress saved')}</span>}
+          {saveState === 'error' && <span className="text-red-700">{t('Not saved, will retry on submit')}</span>}
         </div>
       </div>
       <div className="mb-2 flex flex-col gap-0.5 text-sm text-slate-600 sm:flex-row sm:items-center sm:justify-between">
-        <span>{answeredCount} of {questions.length} answered</span>
-        <span>Closes {formatDateTime(quiz.closes_at)}</span>
+        <span>{t('{n} of {total} answered', { n: answeredCount, total: questions.length })}</span>
+        <span>{t('Closes {date}', { date: formatDateTime(quiz.closes_at) })}</span>
       </div>
-      <ProgressBar value={answeredCount} max={questions.length} label="Questions answered" />
-      <nav className="mt-4 flex gap-2" aria-label="Question navigation">
+      <ProgressBar value={answeredCount} max={questions.length} label={t('Questions answered')} />
+      <nav className="mt-4 flex gap-2" aria-label={t('Question navigation')}>
         {questions.map((q, i) => (
           <button key={q.quiz_question_id} onClick={() => { setIndex(i); setView('question'); }}
-            aria-label={`Go to question ${i + 1}${answers[q.quiz_question_id] ? ' (answered)' : ''}`}
+            aria-label={answers[q.quiz_question_id] ? t('Go to question {n} (answered)', { n: i + 1 }) : t('Go to question {n}', { n: i + 1 })}
             aria-current={view === 'question' && i === index ? 'step' : undefined}
             className={cx('h-10 w-10 rounded-xl text-sm font-bold ring-1 transition-colors',
               view === 'question' && i === index ? 'bg-navy-800 text-white ring-navy-800'
@@ -239,14 +245,14 @@ export function QuizPage() {
             <QuestionCard question={current} total={questions.length} selected={answers[current.quiz_question_id]} onSelect={select} />
             <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
               <Button variant="secondary" onClick={() => setIndex((i) => Math.max(0, i - 1))} disabled={index === 0}>
-                <Icon name="arrowLeft" className="h-4 w-4" /> Previous
+                <Icon name="arrowLeft" className="h-4 w-4 rtl:rotate-180" /> {t('Previous')}
               </Button>
               <div className="flex gap-2">
-                <Button variant="ghost" onClick={() => setView('review')}>Review Answers</Button>
+                <Button variant="ghost" onClick={() => setView('review')}>{t('Review Answers')}</Button>
                 {index < questions.length - 1 ? (
-                  <Button onClick={() => setIndex((i) => i + 1)}>Next <Icon name="arrowRight" className="h-4 w-4" /></Button>
+                  <Button onClick={() => setIndex((i) => i + 1)}>{t('Next')} <Icon name="arrowRight" className="h-4 w-4 rtl:rotate-180" /></Button>
                 ) : (
-                  <Button variant="teal" onClick={() => setView('review')}>Finish</Button>
+                  <Button variant="teal" onClick={() => setView('review')}>{t('Finish')}</Button>
                 )}
               </div>
             </div>
@@ -255,26 +261,26 @@ export function QuizPage() {
 
         {view === 'review' && (
           <div>
-            <h2 className="text-xl font-bold text-navy-900">Review your answers</h2>
-            <p className="mt-1 text-sm text-slate-600">Check your choices before submitting. You can only submit once.</p>
+            <h2 className="text-xl font-bold text-navy-900">{t('Review your answers')}</h2>
+            <p className="mt-1 text-sm text-slate-600">{t('Check your choices before submitting. You can only submit once.')}</p>
             <ol className="mt-5 space-y-3">
               {questions.map((q, i) => {
                 const chosen = q.options.find((o) => o.id === answers[q.quiz_question_id]);
                 return (
                   <li key={q.quiz_question_id} className="flex items-start justify-between gap-3 rounded-xl bg-surface p-3">
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-navy-900">{i + 1}. {q.question_text}</p>
-                      <p className={cx('mt-1 text-sm', chosen ? 'text-teal-700' : 'text-amber-700')}>{chosen ? chosen.text : 'Not answered yet'}</p>
+                      <p className="text-sm font-semibold text-navy-900">{i + 1}. {pick(q.question_text, q.question_text_ar)}</p>
+                      <p className={cx('mt-1 text-sm', chosen ? 'text-teal-700' : 'text-amber-700')}>{chosen ? pick(chosen.text, chosen.text_ar) : t('Not answered yet')}</p>
                     </div>
-                    <Button size="sm" variant="secondary" onClick={() => { setIndex(i); setView('question'); }}>Change</Button>
+                    <Button size="sm" variant="secondary" onClick={() => { setIndex(i); setView('question'); }}>{t('Change')}</Button>
                   </li>
                 );
               })}
             </ol>
-            {unanswered > 0 && <div className="mt-4"><Alert tone="amber">You have {unanswered} unanswered question{unanswered > 1 ? 's' : ''}. Unanswered questions score zero.</Alert></div>}
+            {unanswered > 0 && <div className="mt-4"><Alert tone="amber">{unanswered > 1 ? t('You have {n} unanswered questions. Unanswered questions score zero.', { n: unanswered }) : t('You have 1 unanswered question. Unanswered questions score zero.')}</Alert></div>}
             <div className="mt-6 flex flex-wrap justify-between gap-3">
-              <Button variant="secondary" onClick={() => setView('question')}><Icon name="arrowLeft" className="h-4 w-4" /> Back to questions</Button>
-              <Button variant="teal" size="lg" onClick={() => setConfirming(true)}>Submit Quiz</Button>
+              <Button variant="secondary" onClick={() => setView('question')}><Icon name="arrowLeft" className="h-4 w-4 rtl:rotate-180" /> {t('Back to questions')}</Button>
+              <Button variant="teal" size="lg" onClick={() => setConfirming(true)}>{t('Submit Quiz')}</Button>
             </div>
           </div>
         )}
@@ -284,13 +290,13 @@ export function QuizPage() {
       {confirming && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-navy-900/50 p-4 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
           <Card className="w-full max-w-md">
-            <h2 id="confirm-title" className="text-lg font-bold text-navy-900">Submit your answers?</h2>
+            <h2 id="confirm-title" className="text-lg font-bold text-navy-900">{t('Submit your answers?')}</h2>
             <p className="mt-2 text-slate-600">
-              You answered {answeredCount} of {questions.length} questions. After submitting you cannot change your answers.
+              {t('You answered {n} of {total} questions. After submitting you cannot change your answers.', { n: answeredCount, total: questions.length })}
             </p>
             <div className="mt-6 flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setConfirming(false)} disabled={busy}>Keep reviewing</Button>
-              <Button variant="teal" onClick={submit} loading={busy} autoFocus>Yes, submit</Button>
+              <Button variant="secondary" onClick={() => setConfirming(false)} disabled={busy}>{t('Keep reviewing')}</Button>
+              <Button variant="teal" onClick={submit} loading={busy} autoFocus>{t('Yes, submit')}</Button>
             </div>
           </Card>
         </div>

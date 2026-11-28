@@ -1,6 +1,7 @@
 import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { Link, type LinkProps } from 'react-router-dom';
 import { Icon } from './Icon';
+import { translate } from '../../i18n';
 
 export function cx(...classes: Array<string | false | null | undefined>): string {
   return classes.filter(Boolean).join(' ');
@@ -60,10 +61,10 @@ export function Spinner({ className = 'h-6 w-6' }: { className?: string }) {
   );
 }
 
-export function LoadingBlock({ label = 'Loading…' }: { label?: string }) {
+export function LoadingBlock({ label }: { label?: string }) {
   return (
     <div className="flex items-center justify-center gap-3 py-16 text-navy-600" role="status">
-      <Spinner /> <span>{label}</span>
+      <Spinner /> <span>{label ?? translate('Loading…')}</span>
     </div>
   );
 }
@@ -124,7 +125,7 @@ export function Textarea({ className, ...rest }: TextareaHTMLAttributes<HTMLText
 }
 
 export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select className={cx(inputBase, 'pr-8', className)} {...rest}>{children}</select>;
+  return <select className={cx(inputBase, 'pe-8', className)} {...rest}>{children}</select>;
 }
 
 export function ProgressBar({ value, max, label }: { value: number; max: number; label?: string }) {
@@ -132,7 +133,7 @@ export function ProgressBar({ value, max, label }: { value: number; max: number;
   return (
     <div role="progressbar" aria-valuemin={0} aria-valuemax={max} aria-valuenow={value} aria-label={label}>
       <div className="h-2.5 w-full overflow-hidden rounded-full bg-navy-50">
-        <div className="h-full rounded-full bg-gradient-to-r from-brand-500 to-teal-400 transition-all duration-500" style={{ width: `${pct}%` }} />
+        <div className="h-full rounded-full bg-gradient-to-r rtl:bg-gradient-to-l from-brand-500 to-teal-400 transition-all duration-500" style={{ width: `${pct}%` }} />
       </div>
     </div>
   );

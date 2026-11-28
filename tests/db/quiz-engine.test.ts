@@ -210,4 +210,37 @@ describe('question selection', () => {
       expect(q.question_text).toBe('What does UNESCO stand for?');
       expect(await db.error(`update public.question_versions set question_text = 'tampered'`)).toMatch(/immutable/);
     }));
+
+  it('stores Arabic translations and treats a translation change as a new version', () =>
+    withDb(async (db) => {
+      const admin = await db.createUser({ admin: true });
+      await db.as({ kind: 'superuser' });
+      const qid = await db.one<string>(`select id from public.questions where code = 'Q-0003'`);
+      await db.as({ kind: 'user', id: admin });
+      const current = await db.one<{ question_text_ar: string; options_ar: string[]; explanation_ar: string; category_name_ar: string }>(
+        'select public.admin_get_question($1)', [qid],
+      );
+      expect(current.question_text_ar).toBe('أين يقع المقر الرئيسي لليونسكو؟');
+      expect(current.options_ar).toEqual(['جنيف', 'نيويورك', 'باريس', 'روما']);
+      expect(current.explanation_ar.length).toBeGreaterThan(5);
+      expect(current.category_name_ar).toBe('أساسيات اليونسكو');
+
+      const same = await db.one<{ version: number }>('select public.admin_save_question($1, $2::jsonb)', [qid, JSON.stringify(current)]);
+      expect(same.version).toBe(1);
+      const changed = await db.one<{ version: number; question_text_ar: string }>(
+        'select public.admin_save_question($1, $2::jsonb)',
+        [qid, JSON.stringify({ ...current, question_text_ar: 'في أي مدينة يقع مقر اليونسكو؟' })],
+      );
+      expect(changed.version).toBe(2);
+      expect(changed.question_text_ar).toBe('في أي مدينة يقع مقر اليونسكو؟');
+
+      expect(await db.error('select public.admin_save_question($1, $2::jsonb)',
+        [qid, JSON.stringify({ ...current, options_ar: ['أ', 'ب', '', 'د'] })])).toMatch(/Arabic answer options/);
+      const cleared = await db.one<{ options_ar: string[] | null; question_text_ar: string | null }>(
+        'select public.admin_save_question($1, $2::jsonb)',
+        [qid, JSON.stringify({ ...current, question_text_ar: '', options_ar: ['', '', '', ''], explanation_ar: '' })],
+      );
+      expect(cleared.options_ar).toBeNull();
+      expect(cleared.question_text_ar).toBeNull();
+    }));
 });

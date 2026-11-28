@@ -2,7 +2,9 @@
 export const ADMIN_TIMEZONE = 'Asia/Muscat';
 export const ADMIN_UTC_OFFSET = '+04:00';
 
-const dateTimeFormat = new Intl.DateTimeFormat('en-GB', {
+import { getLang, locale, translate, type Lang } from '../i18n';
+
+const dateTimeOptions: Intl.DateTimeFormatOptions = {
   timeZone: ADMIN_TIMEZONE,
   weekday: 'short',
   day: 'numeric',
@@ -11,21 +13,32 @@ const dateTimeFormat = new Intl.DateTimeFormat('en-GB', {
   hour: '2-digit',
   minute: '2-digit',
   hour12: false,
-});
+};
 
-const dateFormat = new Intl.DateTimeFormat('en-GB', {
+const dateOptions: Intl.DateTimeFormatOptions = {
   timeZone: ADMIN_TIMEZONE,
   day: 'numeric',
   month: 'short',
   year: 'numeric',
-});
+};
 
-export function formatDateTime(iso: string | null | undefined): string {
-  return iso ? `${dateTimeFormat.format(new Date(iso))} (Muscat)` : '';
+const formatters = new Map<string, Intl.DateTimeFormat>();
+function formatter(kind: 'date' | 'datetime', lang: Lang): Intl.DateTimeFormat {
+  const key = `${kind}:${lang}`;
+  let f = formatters.get(key);
+  if (!f) {
+    f = new Intl.DateTimeFormat(locale(lang), kind === 'date' ? dateOptions : dateTimeOptions);
+    formatters.set(key, f);
+  }
+  return f;
 }
 
-export function formatDate(iso: string | null | undefined): string {
-  return iso ? dateFormat.format(new Date(iso)) : '';
+export function formatDateTime(iso: string | null | undefined, lang: Lang = getLang()): string {
+  return iso ? `${formatter('datetime', lang).format(new Date(iso))} (${translate('Muscat', undefined, lang)})` : '';
+}
+
+export function formatDate(iso: string | null | undefined, lang: Lang = getLang()): string {
+  return iso ? formatter('date', lang).format(new Date(iso)) : '';
 }
 
 export interface CountdownParts {

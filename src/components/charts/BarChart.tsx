@@ -1,4 +1,6 @@
-/** Small dependency-free SVG bar chart. */
+import { translate } from '../../i18n';
+
+/** Small dependency-free SVG bar chart. Always drawn left to right (time order). */
 export interface BarDatum { label: string; value: number; secondary?: number }
 
 export function BarChart({ data, max, height = 180, valueLabel = 'Value', secondaryLabel, ariaLabel }: {
@@ -9,12 +11,12 @@ export function BarChart({ data, max, height = 180, valueLabel = 'Value', second
   secondaryLabel?: string;
   ariaLabel: string;
 }) {
-  if (data.length === 0) return <p className="py-8 text-center text-sm text-slate-500">No data yet.</p>;
+  if (data.length === 0) return <p className="py-8 text-center text-sm text-slate-500">{translate('No data yet.')}</p>;
   const top = Math.max(1, max ?? Math.max(...data.map((d) => Math.max(d.value, d.secondary ?? 0))));
   const barArea = height - 28;
   const slot = 100 / data.length;
   return (
-    <figure>
+    <figure dir="ltr">
       <svg viewBox={`0 0 100 ${height}`} preserveAspectRatio="none" className="h-48 w-full" role="img" aria-label={ariaLabel}>
         {[0.25, 0.5, 0.75, 1].map((f) => (
           <line key={f} x1="0" x2="100" y1={barArea - barArea * f} y2={barArea - barArea * f} stroke="#e2ecf5" strokeWidth="0.3" vectorEffect="non-scaling-stroke" />

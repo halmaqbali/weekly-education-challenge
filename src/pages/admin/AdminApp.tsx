@@ -21,7 +21,8 @@ const sections = [
 
 export default function AdminApp() {
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:grid lg:grid-cols-[220px_1fr] lg:gap-8">
+    // The admin area is in English; Arabic content is edited in its own right-to-left fields.
+    <div dir="ltr" lang="en" className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:grid lg:grid-cols-[220px_1fr] lg:gap-8">
       <aside className="mb-6 lg:mb-0">
         <p className="mb-3 hidden text-xs font-semibold uppercase tracking-wider text-slate-500 lg:block">Administration</p>
         <nav className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-2 lg:mx-0 lg:flex-col lg:px-0" aria-label="Admin sections">

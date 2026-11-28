@@ -19,19 +19,25 @@ as $$
     'category_id', q.category_id,
     'category', c.slug,
     'category_name', c.name,
+    'category_name_ar', c.name_ar,
     'topic', q.topic,
     'difficulty', q.difficulty,
     'status', q.status,
     'version', q.current_version,
     'version_id', v.id,
     'question_text', v.question_text,
+    'question_text_ar', v.question_text_ar,
     'options', (select jsonb_agg(o.option_text order by o.position)
                   from public.question_options o where o.question_version_id = v.id),
+    'options_ar', (select case when bool_and(o.option_text_ar is not null)
+                               then jsonb_agg(o.option_text_ar order by o.position) end
+                     from public.question_options o where o.question_version_id = v.id),
     'correct_option', (select chr(64 + o.position)
                          from public.question_answer_keys k
                          join public.question_options o on o.id = k.correct_option_id
                         where k.question_version_id = v.id),
     'explanation', v.explanation,
+    'explanation_ar', v.explanation_ar,
     'reference_url', v.reference_url,
     'created_at', q.created_at,
     'updated_at', q.updated_at,
@@ -65,6 +71,9 @@ declare
   v_correct     text  := upper(btrim(coalesce(p ->> 'correct_option', '')));
   v_idx         integer;
   v_url         text  := btrim(coalesce(p ->> 'reference_url', ''));
+  v_options_ar  jsonb := p -> 'options_ar';
+  v_text_ar     text  := nullif(btrim(coalesce(p ->> 'question_text_ar', '')), '');
+  v_expl_ar     text  := nullif(btrim(coalesce(p ->> 'explanation_ar', '')), '');
   i             integer;
 begin
   if p ? 'category_id' and nullif(p ->> 'category_id', '') is not null then
@@ -108,6 +117,31 @@ begin
     raise exception 'Answer options must be different from each other' using errcode = 'PT422';
   end if;
 
+  -- Arabic is optional, but a translation must be complete: all four options.
+  if v_options_ar is not null and jsonb_typeof(v_options_ar) = 'array'
+     and (select bool_and(char_length(btrim(x)) = 0) from jsonb_array_elements_text(v_options_ar) x) then
+    v_options_ar := null;
+  end if;
+  if v_options_ar is not null and jsonb_typeof(v_options_ar) <> 'null' then
+    if jsonb_typeof(v_options_ar) <> 'array' or jsonb_array_length(v_options_ar) <> 4 then
+      raise exception 'Arabic options must have exactly four answers' using errcode = 'PT422';
+    end if;
+    for i in 0..3 loop
+      if char_length(btrim(coalesce(v_options_ar ->> i, ''))) = 0 then
+        raise exception 'Arabic answer options cannot be empty' using errcode = 'PT422';
+      end if;
+    end loop;
+    v_options_ar := (select jsonb_agg(btrim(x) order by n) from jsonb_array_elements_text(v_options_ar) with ordinality t(x, n));
+  else
+    v_options_ar := null;
+  end if;
+  if v_text_ar is not null and char_length(v_text_ar) < 5 then
+    raise exception 'Arabic question text is too short' using errcode = 'PT422';
+  end if;
+  if v_expl_ar is not null and char_length(v_expl_ar) < 5 then
+    raise exception 'Arabic explanation is too short' using errcode = 'PT422';
+  end if;
+
   v_idx := case
     when v_correct in ('A', 'B', 'C', 'D') then ascii(v_correct) - 64
     when v_correct in ('1', '2', '3', '4') then v_correct::int
@@ -125,7 +159,10 @@ begin
     'options', (select jsonb_agg(btrim(x) order by n) from jsonb_array_elements_text(v_options) with ordinality t(x, n)),
     'correct_index', v_idx,
     'explanation', btrim(p ->> 'explanation'),
-    'reference_url', v_url
+    'reference_url', v_url,
+    'question_text_ar', v_text_ar,
+    'options_ar', v_options_ar,
+    'explanation_ar', v_expl_ar
   );
 end;
 $$;
@@ -144,13 +181,15 @@ declare
   i            integer;
   v_option_id  uuid;
 begin
-  insert into public.question_versions (question_id, version, question_text, explanation, reference_url, created_by)
-  values (p_question_id, p_version, p ->> 'question_text', p ->> 'explanation', p ->> 'reference_url', p_actor)
+  insert into public.question_versions (question_id, version, question_text, explanation, reference_url,
+                                       question_text_ar, explanation_ar, created_by)
+  values (p_question_id, p_version, p ->> 'question_text', p ->> 'explanation', p ->> 'reference_url',
+          p ->> 'question_text_ar', p ->> 'explanation_ar', p_actor)
   returning id into v_version_id;
 
   for i in 1..4 loop
-    insert into public.question_options (question_version_id, position, option_text)
-    values (v_version_id, i, p -> 'options' ->> (i - 1))
+    insert into public.question_options (question_version_id, position, option_text, option_text_ar)
+    values (v_version_id, i, p -> 'options' ->> (i - 1), p -> 'options_ar' ->> (i - 1))
     returning id into v_option_id;
     if i = (p ->> 'correct_index')::int then v_correct_id := v_option_id; end if;
   end loop;
@@ -196,6 +235,9 @@ begin
               or (v_current ->> 'explanation')   is distinct from (p ->> 'explanation')
               or (v_current ->> 'reference_url') is distinct from (p ->> 'reference_url')
               or (v_current -> 'options')        is distinct from (p -> 'options')
+              or (v_current ->> 'question_text_ar') is distinct from (p ->> 'question_text_ar')
+              or (v_current ->> 'explanation_ar')   is distinct from (p ->> 'explanation_ar')
+              or coalesce(v_current -> 'options_ar', 'null') is distinct from coalesce(p -> 'options_ar', 'null')
               or (ascii(v_current ->> 'correct_option') - 64) is distinct from (p ->> 'correct_index')::int;
 
     if v_changed then
@@ -282,7 +324,8 @@ begin
        and (p_search is null or btrim(p_search) = ''
             or q.code ilike '%' || p_search || '%'
             or q.topic ilike '%' || p_search || '%'
-            or v.question_text ilike '%' || p_search || '%')
+            or v.question_text ilike '%' || p_search || '%'
+            or v.question_text_ar ilike '%' || p_search || '%')
   );
 end;
 $$;
@@ -358,7 +401,7 @@ begin
   perform private.require_admin();
   return (
     select coalesce(jsonb_agg(
-             (j - 'id' - 'category_id' - 'category_name' - 'version_id' - 'updated_at' - 'usage')
+             (j - 'id' - 'category_id' - 'category_name' - 'category_name_ar' - 'version_id' - 'updated_at' - 'usage')
              || jsonb_build_object('usage_count', jsonb_array_length(j -> 'usage'))
              order by j ->> 'code'), '[]'::jsonb)
       from (select private.question_json(q.id) as j from public.questions q) s
@@ -394,8 +437,12 @@ as $$
                'difficulty', qq.difficulty,
                'version', v.version,
                'question_text', v.question_text,
+               'question_text_ar', v.question_text_ar,
                'options', (select jsonb_agg(o.option_text order by o.position)
                              from public.question_options o where o.question_version_id = v.id),
+               'options_ar', (select case when bool_and(o.option_text_ar is not null)
+                                          then jsonb_agg(o.option_text_ar order by o.position) end
+                                from public.question_options o where o.question_version_id = v.id),
                'correct_option', (select chr(64 + o.position) from public.question_answer_keys k
                                     join public.question_options o on o.id = k.correct_option_id
                                    where k.question_version_id = v.id),
@@ -458,6 +505,9 @@ declare
   v_title     text := btrim(coalesce(p_payload ->> 'title', ''));
   v_topic     text := btrim(coalesce(p_payload ->> 'topic', ''));
   v_desc      text := nullif(btrim(coalesce(p_payload ->> 'description', '')), '');
+  v_title_ar  text := nullif(btrim(coalesce(p_payload ->> 'title_ar', '')), '');
+  v_topic_ar  text := nullif(btrim(coalesce(p_payload ->> 'topic_ar', '')), '');
+  v_desc_ar   text := nullif(btrim(coalesce(p_payload ->> 'description_ar', '')), '');
   v_opens     timestamptz := (p_payload ->> 'opens_at')::timestamptz;
   v_closes    timestamptz := (p_payload ->> 'closes_at')::timestamptz;
 begin
@@ -473,10 +523,17 @@ begin
   if v_opens is null or v_closes is null or v_closes <= v_opens then
     raise exception 'Closing time must be after opening time' using errcode = 'PT422';
   end if;
+  if v_title_ar is not null and char_length(v_title_ar) < 3 then
+    raise exception 'Arabic title must be at least 3 characters' using errcode = 'PT422';
+  end if;
+  if v_topic_ar is not null and char_length(v_topic_ar) < 2 then
+    raise exception 'Arabic topic must be at least 2 characters' using errcode = 'PT422';
+  end if;
 
   if p_quiz_id is null then
-    insert into public.weekly_quizzes (week_number, title, topic, description, opens_at, closes_at, created_by)
-    values (v_week, v_title, v_topic, v_desc, v_opens, v_closes, v_actor)
+    insert into public.weekly_quizzes (week_number, title, topic, description, title_ar, topic_ar, description_ar,
+                                       opens_at, closes_at, created_by)
+    values (v_week, v_title, v_topic, v_desc, v_title_ar, v_topic_ar, v_desc_ar, v_opens, v_closes, v_actor)
     returning * into v_quiz;
     perform private.log_audit('quiz.create', 'weekly_quiz', v_quiz.id::text, p_payload);
   else
@@ -499,6 +556,7 @@ begin
 
     update public.weekly_quizzes set
       week_number = v_week, title = v_title, topic = v_topic, description = v_desc,
+      title_ar = v_title_ar, topic_ar = v_topic_ar, description_ar = v_desc_ar,
       opens_at = v_opens, closes_at = v_closes
     where id = p_quiz_id
     returning * into v_quiz;

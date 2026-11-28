@@ -13,6 +13,9 @@ export interface QuizSummary {
   title: string;
   topic: string;
   description: string | null;
+  title_ar?: string | null;
+  topic_ar?: string | null;
+  description_ar?: string | null;
   opens_at: string;
   closes_at: string;
   phase: QuizPhase;
@@ -28,17 +31,20 @@ export interface QuizOverview {
 export interface AttemptOption {
   id: string;
   text: string;
+  text_ar?: string | null;
 }
 
 export interface AttemptQuestion {
   quiz_question_id: string;
   number: number;
   question_text: string;
+  question_text_ar?: string | null;
   options: AttemptOption[];
   selected_option_id: string | null;
   correct_option_id: string | null;
   is_correct: boolean | null;
   explanation: string | null;
+  explanation_ar?: string | null;
   reference_url: string | null;
 }
 
@@ -66,6 +72,7 @@ export interface SubmissionResult {
   attempt_id: string;
   participant_name: string;
   quiz_title: string;
+  quiz_title_ar?: string | null;
   score: number;
   max_score: number;
   percentage: number;
@@ -88,6 +95,8 @@ export interface HistoryEntry {
   week_number: number;
   title: string;
   topic: string;
+  title_ar?: string | null;
+  topic_ar?: string | null;
   status: AttemptStatus;
   score: number | null;
   max_score: number;
@@ -129,6 +138,9 @@ export interface QuestionInput {
   correct_option: OptionLetter;
   explanation: string;
   reference_url: string;
+  question_text_ar?: string | null | undefined;
+  options_ar?: string[] | null | undefined;
+  explanation_ar?: string | null | undefined;
 }
 
 export interface QuestionUsage {
@@ -145,6 +157,7 @@ export interface AdminQuestion extends QuestionInput {
   code: string;
   category_id: number;
   category_name: string;
+  category_name_ar?: string | null;
   version: number;
   version_id: string;
   created_at: string;
@@ -157,6 +170,7 @@ export interface Category {
   id: number;
   slug: string;
   name: string;
+  name_ar?: string | null;
   description: string | null;
 }
 
@@ -168,7 +182,9 @@ export interface AdminQuizQuestion {
   difficulty: Difficulty;
   version: number;
   question_text: string;
+  question_text_ar?: string | null;
   options: string[];
+  options_ar?: string[] | null;
   correct_option: OptionLetter;
   explanation: string;
   reference_url: string;
@@ -192,6 +208,9 @@ export interface QuizInput {
   title: string;
   topic: string;
   description: string;
+  title_ar: string;
+  topic_ar: string;
+  description_ar: string;
   opens_at: string;
   closes_at: string;
 }

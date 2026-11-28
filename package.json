@@ -13,7 +13,8 @@
     "test:build": "node scripts/check-build.mjs",
     "test:all": "npm run typecheck && npm test && npm run test:db && npm run build && npm run test:build && npm run test:e2e",
     "seed:generate": "node scripts/generate-seed.mjs",
-    "setup:sql": "node scripts/build-setup-sql.mjs"
+    "setup:sql": "node scripts/build-setup-sql.mjs",
+    "i18n:check": "node scripts/i18n-strings.mjs --missing"
   },
   "author": "",
   "license": "MIT",

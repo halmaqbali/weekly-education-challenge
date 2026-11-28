@@ -8,6 +8,7 @@ import { Container } from '../components/layout/Layout';
 import { Alert, Button, Card, Field, Input } from '../components/ui/primitives';
 import { Turnstile, captchaRequired } from '../components/auth/Turnstile';
 import { CheckEmail } from '../components/auth/CheckEmail';
+import { useI18n } from '../i18n';
 
 export function RegisterPage() {
   const { user } = useAuth();
@@ -18,6 +19,7 @@ export function RegisterPage() {
   const [resetKey, setResetKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const { t } = useI18n();
 
   if (user) return <Navigate to="/quiz" replace />;
 
@@ -27,7 +29,7 @@ export function RegisterPage() {
     const parsed = registrationSchema.safeParse(form);
     if (!parsed.success) { setErrors(fieldErrors(parsed.error)); return; }
     setErrors({});
-    if (captchaRequired() && !token) { setFormError('Please complete the bot check.'); return; }
+    if (captchaRequired() && !token) { setFormError(t('Please complete the bot check.')); return; }
     setBusy(true);
     try {
       await registerParticipant(parsed.data, token);
@@ -44,7 +46,7 @@ export function RegisterPage() {
     const data = registrationSchema.parse(form);
     return (
       <Container className="max-w-xl">
-        <CheckEmail email={sentTo} onResend={(t) => registerParticipant(data, t)} onChangeEmail={() => setSentTo(null)} />
+        <CheckEmail email={sentTo} onResend={(tok) => registerParticipant(data, tok)} onChangeEmail={() => setSentTo(null)} />
       </Container>
     );
   }
@@ -54,16 +56,16 @@ export function RegisterPage() {
   return (
     <Container className="max-w-xl">
       <Card>
-        <h1 className="text-2xl font-bold text-navy-900">Join the challenge</h1>
-        <p className="mt-1 text-slate-600">Register with your name and email. No password needed: we'll email you a secure link.</p>
+        <h1 className="text-2xl font-bold text-navy-900">{t('Join the challenge')}</h1>
+        <p className="mt-1 text-slate-600">{t("Register with your name and email. No password needed: we'll email you a secure link.")}</p>
         <form className="mt-6 space-y-5" onSubmit={onSubmit} noValidate>
-          <Field label="Full name" htmlFor="fullName" error={errors.fullName}>
+          <Field label={t('Full name')} htmlFor="fullName" error={errors.fullName}>
             <Input id="fullName" autoComplete="name" value={form.fullName} invalid={!!errors.fullName}
               aria-describedby={errors.fullName ? 'fullName-error' : undefined}
               onChange={(e) => set('fullName', e.target.value)} maxLength={120} required />
           </Field>
-          <Field label="Email address" htmlFor="email" error={errors.email}>
-            <Input id="email" type="email" autoComplete="email" inputMode="email" value={form.email} invalid={!!errors.email}
+          <Field label={t('Email address')} htmlFor="email" error={errors.email}>
+            <Input id="email" dir="ltr" type="email" autoComplete="email" inputMode="email" value={form.email} invalid={!!errors.email}
               aria-describedby={errors.email ? 'email-error' : undefined}
               onChange={(e) => set('email', e.target.value)} maxLength={254} required />
           </Field>
@@ -76,20 +78,20 @@ export function RegisterPage() {
             <label className="flex items-start gap-3 text-sm text-slate-700">
               <input type="checkbox" className="mt-0.5 h-4 w-4 rounded border-navy-100 text-brand-600" checked={form.acceptPrivacy}
                 onChange={(e) => set('acceptPrivacy', e.target.checked)} aria-describedby={errors.acceptPrivacy ? 'acceptPrivacy-error' : undefined} />
-              <span>I have read and accept the <Link to="/privacy" target="_blank" className="font-semibold text-brand-700 underline">privacy policy</Link>. <span className="text-red-700">*</span></span>
+              <span>{t('I have read and accept the')} <Link to="/privacy" target="_blank" className="font-semibold text-brand-700 underline">{t('privacy policy')}</Link>. <span className="text-red-700">*</span></span>
             </label>
             {errors.acceptPrivacy && <p id="acceptPrivacy-error" className="text-sm text-red-700">{errors.acceptPrivacy}</p>}
             <label className="flex items-start gap-3 text-sm text-slate-700">
               <input type="checkbox" className="mt-0.5 h-4 w-4 rounded border-navy-100 text-brand-600" checked={form.notificationsOptIn}
                 onChange={(e) => set('notificationsOptIn', e.target.checked)} />
-              <span>Optional: email me when a new weekly challenge opens. You can change this at any time.</span>
+              <span>{t('Optional: email me when a new weekly challenge opens. You can change this at any time.')}</span>
             </label>
           </div>
           <Turnstile onToken={setToken} resetKey={resetKey} />
           {formError && <Alert tone="red">{formError}</Alert>}
-          <Button type="submit" size="lg" className="w-full" loading={busy}>Send my verification link</Button>
+          <Button type="submit" size="lg" className="w-full" loading={busy}>{t('Send my verification link')}</Button>
         </form>
-        <p className="mt-6 text-center text-sm text-slate-600">Already registered? <Link to="/sign-in" className="font-semibold text-brand-700 underline">Sign in</Link></p>
+        <p className="mt-6 text-center text-sm text-slate-600">{t('Already registered?')} <Link to="/sign-in" className="font-semibold text-brand-700 underline">{t('Sign in')}</Link></p>
       </Card>
     </Container>
   );

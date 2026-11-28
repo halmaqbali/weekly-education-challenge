@@ -21,6 +21,8 @@ psql "$(supabase db url)" -f supabase/seed.sql   # or paste seed.sql into the SQ
 
 Without the CLI (simplest): open **SQL Editor → New query**, paste the whole of `supabase/setup.sql` (all migrations plus the seed in one file), and click **Run**. Run it once, on an empty project. After changing migrations or the seed, regenerate it with `npm run setup:sql`.
 
+**Already set up with an earlier `setup.sql`?** To add English + Arabic support, paste `supabase/upgrade-bilingual.sql` into the SQL Editor and click **Run**. It adds the Arabic columns, refreshes the database functions and fills in the Arabic text of the 20 sample questions and four sample weeks. It keeps all existing data and the current sample dates, and is safe to run more than once.
+
 The seed creates the four sample weeks starting from the most recent Sunday (Asia/Muscat), so week 1 is open immediately. To choose another start date, sign in as an administrator and use **Admin → Settings → Sample quiz schedule**, or run:
 
 ```sql

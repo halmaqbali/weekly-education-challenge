@@ -289,6 +289,33 @@ create table private.rate_limits (
   primary key (user_id, action, window_start)
 );
 
+-- ===== migrations/20261124000150_bilingual.sql =====
+-- Bilingual content (English and Arabic).
+-- English stays required; Arabic is optional and the app falls back to
+-- English where an Arabic translation is missing. Safe to run more than once.
+
+alter table public.question_versions
+  add column if not exists question_text_ar text
+    check (question_text_ar is null or char_length(btrim(question_text_ar)) between 5 and 1000),
+  add column if not exists explanation_ar text
+    check (explanation_ar is null or char_length(btrim(explanation_ar)) between 5 and 2000);
+
+alter table public.question_options
+  add column if not exists option_text_ar text
+    check (option_text_ar is null or char_length(btrim(option_text_ar)) between 1 and 500);
+
+alter table public.weekly_quizzes
+  add column if not exists title_ar text
+    check (title_ar is null or char_length(btrim(title_ar)) between 3 and 200),
+  add column if not exists topic_ar text
+    check (topic_ar is null or char_length(btrim(topic_ar)) between 2 and 120),
+  add column if not exists description_ar text
+    check (description_ar is null or char_length(description_ar) <= 2000);
+
+alter table public.categories
+  add column if not exists name_ar text
+    check (name_ar is null or char_length(btrim(name_ar)) between 2 and 80);
+
 -- ===== migrations/20261124000200_security.sql =====
 -- =====================================================================
 -- Security helpers, signup trigger, Row Level Security and privileges
@@ -600,6 +627,9 @@ as $$
     'title', q.title,
     'topic', q.topic,
     'description', q.description,
+    'title_ar', q.title_ar,
+    'topic_ar', q.topic_ar,
+    'description_ar', q.description_ar,
     'opens_at', q.opens_at,
     'closes_at', case when q.status = 'closed' and q.closed_at is not null
                       then least(q.closes_at, greatest(q.closed_at, q.opens_at))
@@ -697,8 +727,9 @@ begin
                'quiz_question_id', w.id,
                'number', ord.n,
                'question_text', v.question_text,
+               'question_text_ar', v.question_text_ar,
                'options', (
-                 select jsonb_agg(jsonb_build_object('id', o.id, 'text', o.option_text) order by oo.n)
+                 select jsonb_agg(jsonb_build_object('id', o.id, 'text', o.option_text, 'text_ar', o.option_text_ar) order by oo.n)
                    from jsonb_array_elements_text(v_attempt.option_order -> (w.id::text))
                         with ordinality as oo(option_id, n)
                    join public.question_options o on o.id = oo.option_id::uuid
@@ -707,6 +738,7 @@ begin
                'correct_option_id', case when v_review then k.correct_option_id end,
                'is_correct',        case when v_review then coalesce(pa.is_correct, false) end,
                'explanation',       case when v_review then v.explanation end,
+               'explanation_ar',    case when v_review then v.explanation_ar end,
                'reference_url',     case when v_review then v.reference_url end
              ) order by ord.n), '[]'::jsonb)
         into v_questions
@@ -986,6 +1018,7 @@ declare
   v_score    integer;
   v_new      jsonb;
   v_title    text;
+  v_title_ar text;
   v_name     text;
   r          record;
 begin
@@ -1025,13 +1058,14 @@ begin
   perform private.log_audit('attempt.submit', 'quiz_attempt', v_attempt.id::text,
                             jsonb_build_object('quiz_id', v_attempt.quiz_id, 'score', v_score));
 
-  select title into v_title from public.weekly_quizzes where id = v_attempt.quiz_id;
+  select title, title_ar into v_title, v_title_ar from public.weekly_quizzes where id = v_attempt.quiz_id;
   select full_name into v_name from public.profiles where id = v_uid;
 
   return jsonb_build_object(
     'attempt_id', v_attempt.id,
     'participant_name', v_name,
     'quiz_title', v_title,
+    'quiz_title_ar', v_title_ar,
     'score', v_score,
     'max_score', 5,
     'percentage', round(v_score * 100.0 / 5),
@@ -1073,6 +1107,8 @@ begin
                'week_number', q.week_number,
                'title', q.title,
                'topic', q.topic,
+               'title_ar', q.title_ar,
+               'topic_ar', q.topic_ar,
                'status', a.status,
                'score', a.score,
                'max_score', a.max_score,
@@ -1225,19 +1261,25 @@ as $$
     'category_id', q.category_id,
     'category', c.slug,
     'category_name', c.name,
+    'category_name_ar', c.name_ar,
     'topic', q.topic,
     'difficulty', q.difficulty,
     'status', q.status,
     'version', q.current_version,
     'version_id', v.id,
     'question_text', v.question_text,
+    'question_text_ar', v.question_text_ar,
     'options', (select jsonb_agg(o.option_text order by o.position)
                   from public.question_options o where o.question_version_id = v.id),
+    'options_ar', (select case when bool_and(o.option_text_ar is not null)
+                               then jsonb_agg(o.option_text_ar order by o.position) end
+                     from public.question_options o where o.question_version_id = v.id),
     'correct_option', (select chr(64 + o.position)
                          from public.question_answer_keys k
                          join public.question_options o on o.id = k.correct_option_id
                         where k.question_version_id = v.id),
     'explanation', v.explanation,
+    'explanation_ar', v.explanation_ar,
     'reference_url', v.reference_url,
     'created_at', q.created_at,
     'updated_at', q.updated_at,
@@ -1271,6 +1313,9 @@ declare
   v_correct     text  := upper(btrim(coalesce(p ->> 'correct_option', '')));
   v_idx         integer;
   v_url         text  := btrim(coalesce(p ->> 'reference_url', ''));
+  v_options_ar  jsonb := p -> 'options_ar';
+  v_text_ar     text  := nullif(btrim(coalesce(p ->> 'question_text_ar', '')), '');
+  v_expl_ar     text  := nullif(btrim(coalesce(p ->> 'explanation_ar', '')), '');
   i             integer;
 begin
   if p ? 'category_id' and nullif(p ->> 'category_id', '') is not null then
@@ -1314,6 +1359,31 @@ begin
     raise exception 'Answer options must be different from each other' using errcode = 'PT422';
   end if;
 
+  -- Arabic is optional, but a translation must be complete: all four options.
+  if v_options_ar is not null and jsonb_typeof(v_options_ar) = 'array'
+     and (select bool_and(char_length(btrim(x)) = 0) from jsonb_array_elements_text(v_options_ar) x) then
+    v_options_ar := null;
+  end if;
+  if v_options_ar is not null and jsonb_typeof(v_options_ar) <> 'null' then
+    if jsonb_typeof(v_options_ar) <> 'array' or jsonb_array_length(v_options_ar) <> 4 then
+      raise exception 'Arabic options must have exactly four answers' using errcode = 'PT422';
+    end if;
+    for i in 0..3 loop
+      if char_length(btrim(coalesce(v_options_ar ->> i, ''))) = 0 then
+        raise exception 'Arabic answer options cannot be empty' using errcode = 'PT422';
+      end if;
+    end loop;
+    v_options_ar := (select jsonb_agg(btrim(x) order by n) from jsonb_array_elements_text(v_options_ar) with ordinality t(x, n));
+  else
+    v_options_ar := null;
+  end if;
+  if v_text_ar is not null and char_length(v_text_ar) < 5 then
+    raise exception 'Arabic question text is too short' using errcode = 'PT422';
+  end if;
+  if v_expl_ar is not null and char_length(v_expl_ar) < 5 then
+    raise exception 'Arabic explanation is too short' using errcode = 'PT422';
+  end if;
+
   v_idx := case
     when v_correct in ('A', 'B', 'C', 'D') then ascii(v_correct) - 64
     when v_correct in ('1', '2', '3', '4') then v_correct::int
@@ -1331,7 +1401,10 @@ begin
     'options', (select jsonb_agg(btrim(x) order by n) from jsonb_array_elements_text(v_options) with ordinality t(x, n)),
     'correct_index', v_idx,
     'explanation', btrim(p ->> 'explanation'),
-    'reference_url', v_url
+    'reference_url', v_url,
+    'question_text_ar', v_text_ar,
+    'options_ar', v_options_ar,
+    'explanation_ar', v_expl_ar
   );
 end;
 $$;
@@ -1350,13 +1423,15 @@ declare
   i            integer;
   v_option_id  uuid;
 begin
-  insert into public.question_versions (question_id, version, question_text, explanation, reference_url, created_by)
-  values (p_question_id, p_version, p ->> 'question_text', p ->> 'explanation', p ->> 'reference_url', p_actor)
+  insert into public.question_versions (question_id, version, question_text, explanation, reference_url,
+                                       question_text_ar, explanation_ar, created_by)
+  values (p_question_id, p_version, p ->> 'question_text', p ->> 'explanation', p ->> 'reference_url',
+          p ->> 'question_text_ar', p ->> 'explanation_ar', p_actor)
   returning id into v_version_id;
 
   for i in 1..4 loop
-    insert into public.question_options (question_version_id, position, option_text)
-    values (v_version_id, i, p -> 'options' ->> (i - 1))
+    insert into public.question_options (question_version_id, position, option_text, option_text_ar)
+    values (v_version_id, i, p -> 'options' ->> (i - 1), p -> 'options_ar' ->> (i - 1))
     returning id into v_option_id;
     if i = (p ->> 'correct_index')::int then v_correct_id := v_option_id; end if;
   end loop;
@@ -1402,6 +1477,9 @@ begin
               or (v_current ->> 'explanation')   is distinct from (p ->> 'explanation')
               or (v_current ->> 'reference_url') is distinct from (p ->> 'reference_url')
               or (v_current -> 'options')        is distinct from (p -> 'options')
+              or (v_current ->> 'question_text_ar') is distinct from (p ->> 'question_text_ar')
+              or (v_current ->> 'explanation_ar')   is distinct from (p ->> 'explanation_ar')
+              or coalesce(v_current -> 'options_ar', 'null') is distinct from coalesce(p -> 'options_ar', 'null')
               or (ascii(v_current ->> 'correct_option') - 64) is distinct from (p ->> 'correct_index')::int;
 
     if v_changed then
@@ -1488,7 +1566,8 @@ begin
        and (p_search is null or btrim(p_search) = ''
             or q.code ilike '%' || p_search || '%'
             or q.topic ilike '%' || p_search || '%'
-            or v.question_text ilike '%' || p_search || '%')
+            or v.question_text ilike '%' || p_search || '%'
+            or v.question_text_ar ilike '%' || p_search || '%')
   );
 end;
 $$;
@@ -1564,7 +1643,7 @@ begin
   perform private.require_admin();
   return (
     select coalesce(jsonb_agg(
-             (j - 'id' - 'category_id' - 'category_name' - 'version_id' - 'updated_at' - 'usage')
+             (j - 'id' - 'category_id' - 'category_name' - 'category_name_ar' - 'version_id' - 'updated_at' - 'usage')
              || jsonb_build_object('usage_count', jsonb_array_length(j -> 'usage'))
              order by j ->> 'code'), '[]'::jsonb)
       from (select private.question_json(q.id) as j from public.questions q) s
@@ -1600,8 +1679,12 @@ as $$
                'difficulty', qq.difficulty,
                'version', v.version,
                'question_text', v.question_text,
+               'question_text_ar', v.question_text_ar,
                'options', (select jsonb_agg(o.option_text order by o.position)
                              from public.question_options o where o.question_version_id = v.id),
+               'options_ar', (select case when bool_and(o.option_text_ar is not null)
+                                          then jsonb_agg(o.option_text_ar order by o.position) end
+                                from public.question_options o where o.question_version_id = v.id),
                'correct_option', (select chr(64 + o.position) from public.question_answer_keys k
                                     join public.question_options o on o.id = k.correct_option_id
                                    where k.question_version_id = v.id),
@@ -1664,6 +1747,9 @@ declare
   v_title     text := btrim(coalesce(p_payload ->> 'title', ''));
   v_topic     text := btrim(coalesce(p_payload ->> 'topic', ''));
   v_desc      text := nullif(btrim(coalesce(p_payload ->> 'description', '')), '');
+  v_title_ar  text := nullif(btrim(coalesce(p_payload ->> 'title_ar', '')), '');
+  v_topic_ar  text := nullif(btrim(coalesce(p_payload ->> 'topic_ar', '')), '');
+  v_desc_ar   text := nullif(btrim(coalesce(p_payload ->> 'description_ar', '')), '');
   v_opens     timestamptz := (p_payload ->> 'opens_at')::timestamptz;
   v_closes    timestamptz := (p_payload ->> 'closes_at')::timestamptz;
 begin
@@ -1679,10 +1765,17 @@ begin
   if v_opens is null or v_closes is null or v_closes <= v_opens then
     raise exception 'Closing time must be after opening time' using errcode = 'PT422';
   end if;
+  if v_title_ar is not null and char_length(v_title_ar) < 3 then
+    raise exception 'Arabic title must be at least 3 characters' using errcode = 'PT422';
+  end if;
+  if v_topic_ar is not null and char_length(v_topic_ar) < 2 then
+    raise exception 'Arabic topic must be at least 2 characters' using errcode = 'PT422';
+  end if;
 
   if p_quiz_id is null then
-    insert into public.weekly_quizzes (week_number, title, topic, description, opens_at, closes_at, created_by)
-    values (v_week, v_title, v_topic, v_desc, v_opens, v_closes, v_actor)
+    insert into public.weekly_quizzes (week_number, title, topic, description, title_ar, topic_ar, description_ar,
+                                       opens_at, closes_at, created_by)
+    values (v_week, v_title, v_topic, v_desc, v_title_ar, v_topic_ar, v_desc_ar, v_opens, v_closes, v_actor)
     returning * into v_quiz;
     perform private.log_audit('quiz.create', 'weekly_quiz', v_quiz.id::text, p_payload);
   else
@@ -1705,6 +1798,7 @@ begin
 
     update public.weekly_quizzes set
       week_number = v_week, title = v_title, topic = v_topic, description = v_desc,
+      title_ar = v_title_ar, topic_ar = v_topic_ar, description_ar = v_desc_ar,
       opens_at = v_opens, closes_at = v_closes
     where id = p_quiz_id
     returning * into v_quiz;
@@ -2420,22 +2514,26 @@ declare
     {
       "slug": "unesco-basics",
       "name": "UNESCO Basics",
-      "description": "UNESCO's history, mandate and mission."
+      "description": "UNESCO's history, mandate and mission.",
+      "name_ar": "أساسيات اليونسكو"
     },
     {
       "slug": "sdg4",
       "name": "SDG 4: Quality Education",
-      "description": "Sustainable Development Goal 4 and the 2030 Agenda."
+      "description": "Sustainable Development Goal 4 and the 2030 Agenda.",
+      "name_ar": "الهدف 4 من أهداف التنمية المستدامة: التعليم الجيد"
     },
     {
       "slug": "digital-education",
       "name": "Digital Education and AI",
-      "description": "Digital skills, the digital divide, AI in education and open resources."
+      "description": "Digital skills, the digital divide, AI in education and open resources.",
+      "name_ar": "التعليم الرقمي والذكاء الاصطناعي"
     },
     {
       "slug": "peace-sustainability",
       "name": "Peace and Sustainable Development",
-      "description": "Global citizenship, sustainable development, peace and cultural diversity."
+      "description": "Global citizenship, sustainable development, peace and cultural diversity.",
+      "name_ar": "السلام والتنمية المستدامة"
     }
   ],
   "weeks": [
@@ -2459,7 +2557,15 @@ declare
           ],
           "correct_option": "A",
           "explanation": "UNESCO is the United Nations Educational, Scientific and Cultural Organization, the name set out in its Constitution.",
-          "reference_url": "https://www.unesco.org/en/legal-affairs/constitution"
+          "reference_url": "https://www.unesco.org/en/legal-affairs/constitution",
+          "question_text_ar": "ما الاسم الكامل لمنظمة اليونسكو؟",
+          "options_ar": [
+            "منظمة الأمم المتحدة للتربية والعلم والثقافة",
+            "منظمة الأمم المتحدة للتعاون الاقتصادي والاجتماعي",
+            "الشبكة العالمية للتعليم والعلوم",
+            "مجلس الأمم المتحدة للبيئة والعلوم"
+          ],
+          "explanation_ar": "اليونسكو هي منظمة الأمم المتحدة للتربية والعلم والثقافة، وهو الاسم الوارد في ميثاقها التأسيسي."
         },
         {
           "code": "Q-0002",
@@ -2475,7 +2581,15 @@ declare
           ],
           "correct_option": "B",
           "explanation": "UNESCO's Constitution was adopted in London on 16 November 1945, shortly after the Second World War.",
-          "reference_url": "https://www.unesco.org/en/legal-affairs/constitution"
+          "reference_url": "https://www.unesco.org/en/legal-affairs/constitution",
+          "question_text_ar": "في أي عام تأسست اليونسكو؟",
+          "options_ar": [
+            "1920",
+            "1945",
+            "1960",
+            "2000"
+          ],
+          "explanation_ar": "اعتُمد الميثاق التأسيسي لليونسكو في لندن يوم 16 نوفمبر 1945، بعد وقت قصير من انتهاء الحرب العالمية الثانية."
         },
         {
           "code": "Q-0003",
@@ -2491,7 +2605,15 @@ declare
           ],
           "correct_option": "C",
           "explanation": "UNESCO Headquarters is located at 7 place de Fontenoy in Paris, France.",
-          "reference_url": "https://www.unesco.org/en/faq"
+          "reference_url": "https://www.unesco.org/en/faq",
+          "question_text_ar": "أين يقع المقر الرئيسي لليونسكو؟",
+          "options_ar": [
+            "جنيف",
+            "نيويورك",
+            "باريس",
+            "روما"
+          ],
+          "explanation_ar": "يقع المقر الرئيسي لليونسكو في 7 ساحة فونتنوا في باريس، فرنسا."
         },
         {
           "code": "Q-0004",
@@ -2507,7 +2629,15 @@ declare
           ],
           "correct_option": "D",
           "explanation": "UNESCO works in the fields of education, the sciences and culture. Military, banking and oil regulation are outside its mandate.",
-          "reference_url": "https://www.unesco.org/en/faq"
+          "reference_url": "https://www.unesco.org/en/faq",
+          "question_text_ar": "أيّ من المجالات التالية يدخل ضمن ولاية اليونسكو؟",
+          "options_ar": [
+            "العمليات العسكرية الدولية",
+            "الخدمات المصرفية التجارية",
+            "تنظيم إنتاج النفط",
+            "التربية والعلم والثقافة"
+          ],
+          "explanation_ar": "تعمل اليونسكو في مجالات التربية والعلوم والثقافة، أما الشؤون العسكرية والمصرفية وتنظيم النفط فهي خارج ولايتها."
         },
         {
           "code": "Q-0005",
@@ -2523,9 +2653,20 @@ declare
           ],
           "correct_option": "A",
           "explanation": "UNESCO's Constitution states its purpose is to contribute to peace and security by promoting collaboration among nations through education, science and culture, because \"wars begin in the minds of men\".",
-          "reference_url": "https://www.unesco.org/en/legal-affairs/constitution"
+          "reference_url": "https://www.unesco.org/en/legal-affairs/constitution",
+          "question_text_ar": "كيف تسهم اليونسكو أساسًا في تحقيق السلام؟",
+          "options_ar": [
+            "من خلال التعاون الدولي في التربية والعلم والثقافة",
+            "من خلال التدخل العسكري",
+            "من خلال التحكم في التجارة الدولية",
+            "من خلال إدارة العملات الوطنية"
+          ],
+          "explanation_ar": "ينص الميثاق التأسيسي لليونسكو على أن غايتها الإسهام في صون السلام والأمن بتوثيق التعاون بين الأمم عن طريق التربية والعلم والثقافة، لأن \"الحروب تتولد في عقول البشر\"."
         }
-      ]
+      ],
+      "title_ar": "الأسبوع 1: مدخل إلى اليونسكو",
+      "topic_ar": "مدخل إلى اليونسكو",
+      "description_ar": "تعرّف على ماهية اليونسكو، ومتى أُنشئت ولماذا، وكيف تعمل من أجل السلام من خلال التربية والعلم والثقافة."
     },
     {
       "week_number": 2,
@@ -2547,7 +2688,15 @@ declare
           ],
           "correct_option": "B",
           "explanation": "SDG 4 is the education goal of the 2030 Agenda. SDG 2 covers hunger, SDG 7 energy and SDG 13 climate action.",
-          "reference_url": "https://sdgs.un.org/goals/goal4"
+          "reference_url": "https://sdgs.un.org/goals/goal4",
+          "question_text_ar": "أيّ هدف من أهداف التنمية المستدامة يركّز على التعليم الجيد؟",
+          "options_ar": [
+            "الهدف 2",
+            "الهدف 4",
+            "الهدف 7",
+            "الهدف 13"
+          ],
+          "explanation_ar": "الهدف 4 هو هدف التعليم في خطة عام 2030. أما الهدف 2 فيتعلق بالقضاء على الجوع، والهدف 7 بالطاقة، والهدف 13 بالعمل المناخي."
         },
         {
           "code": "Q-0007",
@@ -2563,7 +2712,15 @@ declare
           ],
           "correct_option": "C",
           "explanation": "The official wording of Goal 4 is to \"ensure inclusive and equitable quality education and promote lifelong learning opportunities for all\".",
-          "reference_url": "https://sdgs.un.org/goals/goal4"
+          "reference_url": "https://sdgs.un.org/goals/goal4",
+          "question_text_ar": "ما الغاية الرئيسية للهدف 4 من أهداف التنمية المستدامة؟",
+          "options_ar": [
+            "زيادة الإنتاج الصناعي",
+            "خفض تكاليف النقل",
+            "ضمان التعليم الجيد المنصف والشامل للجميع وتعزيز فرص التعلّم مدى الحياة للجميع",
+            "زيادة السياحة الدولية"
+          ],
+          "explanation_ar": "الصياغة الرسمية للهدف 4 هي \"ضمان التعليم الجيد المنصف والشامل للجميع وتعزيز فرص التعلّم مدى الحياة للجميع\"."
         },
         {
           "code": "Q-0008",
@@ -2579,7 +2736,15 @@ declare
           ],
           "correct_option": "D",
           "explanation": "The UNESCO Institute for Lifelong Learning describes lifelong learning as integrating learning and living, covering learning activities for people of all ages.",
-          "reference_url": "https://lifelonglearning-toolkit.uil.unesco.org/en/node/177"
+          "reference_url": "https://lifelonglearning-toolkit.uil.unesco.org/en/node/177",
+          "question_text_ar": "ما المقصود بالتعلّم مدى الحياة؟",
+          "options_ar": [
+            "التعلّم في مرحلة الطفولة فقط",
+            "التعلّم في الجامعة فقط",
+            "التعلّم أثناء العمل فقط",
+            "الاستمرار في التعلّم طوال الحياة"
+          ],
+          "explanation_ar": "يصف معهد اليونسكو للتعلّم مدى الحياة هذا المفهوم بأنه دمج التعلّم في الحياة، ويشمل أنشطة التعلّم للناس في جميع الأعمار."
         },
         {
           "code": "Q-0009",
@@ -2595,7 +2760,15 @@ declare
           ],
           "correct_option": "A",
           "explanation": "Inclusive education means every learner matters. UNESCO stresses that including learners with disabilities goes beyond access to schooling and requires accessible, quality learning.",
-          "reference_url": "https://www.unesco.org/en/articles/every-learner-matters-disability-inclusion-and-gender-equality-education"
+          "reference_url": "https://www.unesco.org/en/articles/every-learner-matters-disability-inclusion-and-gender-equality-education",
+          "question_text_ar": "أيّ ممارسة تدعم التعليم الشامل؟",
+          "options_ar": [
+            "توفير فرص تعلّم ميسّرة للطلاب ذوي الإعاقة",
+            "استبعاد الطلاب الذين يعانون من صعوبات التعلّم",
+            "قصر التعليم على مجتمعات مختارة",
+            "منع البالغين من الحصول على التعليم"
+          ],
+          "explanation_ar": "التعليم الشامل يعني أن لكل متعلّم أهمية. وتؤكد اليونسكو أن إدماج المتعلّمين ذوي الإعاقة يتجاوز مجرد الالتحاق بالمدرسة ويتطلب تعلّمًا جيدًا ميسّرًا للجميع."
         },
         {
           "code": "Q-0010",
@@ -2611,9 +2784,20 @@ declare
           ],
           "correct_option": "B",
           "explanation": "The 2030 Agenda, adopted by world leaders at the UN in September 2015, set the 17 Sustainable Development Goals to be achieved by 2030.",
-          "reference_url": "https://sdgs.un.org/2030agenda"
+          "reference_url": "https://sdgs.un.org/2030agenda",
+          "question_text_ar": "ما السنة المستهدفة في خطة الأمم المتحدة للتنمية المستدامة؟",
+          "options_ar": [
+            "2025",
+            "2030",
+            "2040",
+            "2050"
+          ],
+          "explanation_ar": "حددت خطة عام 2030، التي اعتمدها قادة العالم في الأمم المتحدة في سبتمبر 2015، أهداف التنمية المستدامة السبعة عشر لتحقيقها بحلول عام 2030."
         }
-      ]
+      ],
+      "title_ar": "الأسبوع 2: الهدف 4 من أهداف التنمية المستدامة",
+      "topic_ar": "الهدف 4 من أهداف التنمية المستدامة",
+      "description_ar": "استكشف الهدف 4، الهدف العالمي للتعليم الجيد، ومعنى التعلّم الشامل مدى الحياة."
     },
     {
       "week_number": 3,
@@ -2635,7 +2819,15 @@ declare
           ],
           "correct_option": "C",
           "explanation": "Digital literacy is about the competencies to use digital technologies safely, effectively and critically. UNESCO works to develop digital literacy and digital competencies for teachers and students.",
-          "reference_url": "https://www.unesco.org/en/digital-education/need-know"
+          "reference_url": "https://www.unesco.org/en/digital-education/need-know",
+          "question_text_ar": "ماذا يشمل محو الأمية الرقمية؟",
+          "options_ar": [
+            "استخدام وسائل التواصل الاجتماعي فقط",
+            "شراء الأجهزة الإلكترونية",
+            "استخدام التقنيات الرقمية بأمان وفعالية وبتفكير نقدي",
+            "تجنّب كل المعلومات على الإنترنت"
+          ],
+          "explanation_ar": "يتعلق محو الأمية الرقمية بالكفاءات اللازمة لاستخدام التقنيات الرقمية بأمان وفعالية وبتفكير نقدي. وتعمل اليونسكو على تنمية هذه الكفاءات لدى المعلمين والطلاب."
         },
         {
           "code": "Q-0012",
@@ -2651,7 +2843,15 @@ declare
           ],
           "correct_option": "D",
           "explanation": "The digital divide is the gap that arises because access to technology and connectivity is unequally distributed, which can deepen inequalities in education.",
-          "reference_url": "https://www.unesco.org/en/right-education/digitalization"
+          "reference_url": "https://www.unesco.org/en/right-education/digitalization",
+          "question_text_ar": "ما المقصود بالفجوة الرقمية؟",
+          "options_ar": [
+            "الفرق بين لغتي برمجة",
+            "فصل مكونات أجهزة الحاسوب",
+            "الفرق بين الألعاب الإلكترونية",
+            "عدم المساواة في الوصول إلى التقنيات والفرص الرقمية"
+          ],
+          "explanation_ar": "الفجوة الرقمية هي التفاوت الناتج عن عدم المساواة في توزيع فرص الوصول إلى التكنولوجيا والاتصال بالإنترنت، وقد تعمّق أوجه عدم المساواة في التعليم."
         },
         {
           "code": "Q-0013",
@@ -2667,7 +2867,15 @@ declare
           ],
           "correct_option": "A",
           "explanation": "UNESCO's guidance on generative AI calls for a human-centred approach in which AI supports learning while people stay in control and data privacy is protected.",
-          "reference_url": "https://www.unesco.org/en/articles/guidance-generative-ai-education-and-research"
+          "reference_url": "https://www.unesco.org/en/articles/guidance-generative-ai-education-and-research",
+          "question_text_ar": "أيّ مما يلي يُعدّ استخدامًا مسؤولًا للذكاء الاصطناعي في التعليم؟",
+          "options_ar": [
+            "استخدام الذكاء الاصطناعي لدعم التعلّم مع الحفاظ على الإشراف البشري",
+            "السماح للذكاء الاصطناعي بأن يحل محل جميع المعلمين",
+            "تسليم أعمال من إنتاج الذكاء الاصطناعي دون مراجعتها",
+            "مشاركة المعلومات الشخصية للطلاب دون إذن"
+          ],
+          "explanation_ar": "تدعو إرشادات اليونسكو بشأن الذكاء الاصطناعي التوليدي إلى نهج محوره الإنسان، يدعم فيه الذكاء الاصطناعي التعلّم بينما يبقى البشر أصحاب القرار وتُحمى خصوصية البيانات."
         },
         {
           "code": "Q-0014",
@@ -2683,7 +2891,15 @@ declare
           ],
           "correct_option": "B",
           "explanation": "AI tools in education raise critical questions about equity, privacy and ethical use, so protecting learners' data and ensuring fair treatment are essential.",
-          "reference_url": "https://www.unesco.org/en/articles/ai-and-education-protecting-rights-learners"
+          "reference_url": "https://www.unesco.org/en/articles/ai-and-education-protecting-rights-learners",
+          "question_text_ar": "ما الاعتبار المهم عند تطبيق الذكاء الاصطناعي في المدارس؟",
+          "options_ar": [
+            "زيادة وقت استخدام الشاشات دون قيود",
+            "حماية خصوصية الطلاب وضمان العدالة",
+            "إلغاء أنشطة التفكير النقدي",
+            "إزالة جميع أساليب التعلّم التقليدية"
+          ],
+          "explanation_ar": "تثير أدوات الذكاء الاصطناعي في التعليم أسئلة جوهرية حول الإنصاف والخصوصية والاستخدام الأخلاقي، لذا فإن حماية بيانات المتعلّمين وضمان معاملتهم بعدالة أمران أساسيان."
         },
         {
           "code": "Q-0015",
@@ -2699,9 +2915,20 @@ declare
           ],
           "correct_option": "C",
           "explanation": "UNESCO defines OER as learning, teaching and research materials in the public domain or released under an open license that permits no-cost access, reuse, adaptation and redistribution.",
-          "reference_url": "https://www.unesco.org/en/open-educational-resources"
+          "reference_url": "https://www.unesco.org/en/open-educational-resources",
+          "question_text_ar": "ما المقصود بالموارد التعليمية المفتوحة؟",
+          "options_ar": [
+            "أوراق امتحانات سرية",
+            "قواعد بيانات تجارية خاصة",
+            "مواد تعليمية في الملك العام أو بموجب تراخيص مفتوحة تسمح بإعادة استخدامها وتكييفها",
+            "مواد تعليمية لا يجوز مشاركتها"
+          ],
+          "explanation_ar": "تعرّف اليونسكو الموارد التعليمية المفتوحة بأنها مواد للتعلّم والتعليم والبحث تقع في الملك العام أو صادرة بترخيص مفتوح يتيح الوصول إليها وإعادة استخدامها وتكييفها وإعادة توزيعها دون تكلفة."
         }
-      ]
+      ],
+      "title_ar": "الأسبوع 3: التعليم الرقمي والذكاء الاصطناعي",
+      "topic_ar": "التعليم الرقمي والذكاء الاصطناعي",
+      "description_ar": "تعرّف على محو الأمية الرقمية، والفجوة الرقمية، والاستخدام المسؤول للذكاء الاصطناعي في التعليم، والموارد التعليمية المفتوحة."
     },
     {
       "week_number": 4,
@@ -2723,7 +2950,15 @@ declare
           ],
           "correct_option": "D",
           "explanation": "Global citizenship education develops the knowledge, skills and attitudes that cultivate tolerance, respect and a shared sense of belonging to humanity.",
-          "reference_url": "https://www.unesco.org/en/global-citizenship-peace-education"
+          "reference_url": "https://www.unesco.org/en/global-citizenship-peace-education",
+          "question_text_ar": "ما الهدف الرئيسي للتربية على المواطنة العالمية؟",
+          "options_ar": [
+            "تعزيز التنافس بين الدول",
+            "إلغاء الاختلافات الثقافية",
+            "التركيز على الامتحانات الوطنية فقط",
+            "إعداد مواطنين عالميين مسؤولين وواعين ومحترمين للآخرين"
+          ],
+          "explanation_ar": "تنمّي التربية على المواطنة العالمية المعارف والمهارات والمواقف التي تعزز التسامح والاحترام والشعور المشترك بالانتماء إلى الإنسانية."
         },
         {
           "code": "Q-0017",
@@ -2739,7 +2974,15 @@ declare
           ],
           "correct_option": "A",
           "explanation": "Education for Sustainable Development empowers people with the knowledge, skills, values, attitudes and behaviours needed for a sustainable future.",
-          "reference_url": "https://www.unesco.org/en/sustainable-development/education"
+          "reference_url": "https://www.unesco.org/en/sustainable-development/education",
+          "question_text_ar": "إلامَ يشجّع التعليم من أجل التنمية المستدامة؟",
+          "options_ar": [
+            "المعارف والمهارات والقيم التي تدعم مستقبلًا مستدامًا",
+            "الاستهلاك غير المحدود للموارد الطبيعية",
+            "تجنّب القضايا البيئية",
+            "زيادة إنتاج النفايات"
+          ],
+          "explanation_ar": "يمكّن التعليم من أجل التنمية المستدامة الناس من المعارف والمهارات والقيم والمواقف والسلوكيات اللازمة لمستقبل مستدام."
         },
         {
           "code": "Q-0018",
@@ -2755,7 +2998,15 @@ declare
           ],
           "correct_option": "B",
           "explanation": "The UN General Assembly proclaimed 24 January as International Day of Education. (5 June is World Environment Day and 8 September is International Literacy Day.)",
-          "reference_url": "https://www.unesco.org/en/days/education"
+          "reference_url": "https://www.unesco.org/en/days/education",
+          "question_text_ar": "متى يُحتفل باليوم الدولي للتعليم؟",
+          "options_ar": [
+            "5 يونيو",
+            "24 يناير",
+            "8 سبتمبر",
+            "21 مارس"
+          ],
+          "explanation_ar": "أعلنت الجمعية العامة للأمم المتحدة يوم 24 يناير يومًا دوليًا للتعليم. (5 يونيو هو اليوم العالمي للبيئة، و8 سبتمبر هو اليوم الدولي لمحو الأمية.)"
         },
         {
           "code": "Q-0019",
@@ -2771,7 +3022,15 @@ declare
           ],
           "correct_option": "C",
           "explanation": "The UN Declaration on a Culture of Peace highlights non-violence through education, dialogue and cooperation, and commitment to the peaceful settlement of conflicts.",
-          "reference_url": "https://www.un.org/en/observances/international-day-peace/2024"
+          "reference_url": "https://www.un.org/en/observances/international-day-peace/2024",
+          "question_text_ar": "أيّ نشاط يعزّز ثقافة السلام على أفضل وجه؟",
+          "options_ar": [
+            "التشجيع على التمييز",
+            "تجنّب التعاون",
+            "تعزيز الحوار والاحترام المتبادل وحل النزاعات بالطرق السلمية",
+            "التشجيع على التعصّب"
+          ],
+          "explanation_ar": "يُبرز إعلان الأمم المتحدة بشأن ثقافة السلام نبذ العنف من خلال التعليم والحوار والتعاون، والالتزام بتسوية النزاعات بالطرق السلمية."
         },
         {
           "code": "Q-0020",
@@ -2787,9 +3046,20 @@ declare
           ],
           "correct_option": "D",
           "explanation": "UNESCO's Universal Declaration on Cultural Diversity links respect for the diversity of cultures with tolerance, dialogue, mutual understanding and the inclusion of all citizens.",
-          "reference_url": "https://www.unesco.org/en/legal-affairs/unesco-universal-declaration-cultural-diversity"
+          "reference_url": "https://www.unesco.org/en/legal-affairs/unesco-universal-declaration-cultural-diversity",
+          "question_text_ar": "لماذا يُعدّ التنوع الثقافي مهمًا في التعليم؟",
+          "options_ar": [
+            "لأنه يمنع التعاون",
+            "لأنه يقلّل فرص التعلّم",
+            "لأنه يشجّع على العزلة",
+            "لأنه يعزّز الفهم والإدماج واحترام وجهات النظر المختلفة"
+          ],
+          "explanation_ar": "يربط إعلان اليونسكو العالمي بشأن التنوع الثقافي بين احترام تنوع الثقافات وبين التسامح والحوار والتفاهم المتبادل وإدماج جميع المواطنين."
         }
-      ]
+      ],
+      "title_ar": "الأسبوع 4: التعليم من أجل السلام والتنمية المستدامة",
+      "topic_ar": "التعليم من أجل السلام والتنمية المستدامة",
+      "description_ar": "استكشف المواطنة العالمية، والتعليم من أجل التنمية المستدامة، وثقافة السلام، والتنوع الثقافي."
     }
   ]
 }$json$::jsonb;
@@ -2803,9 +3073,9 @@ declare
   v_max   integer;
 begin
   for v_cat in select value from jsonb_array_elements(v_data -> 'categories') loop
-    insert into public.categories (slug, name, description)
-    values (v_cat ->> 'slug', v_cat ->> 'name', v_cat ->> 'description')
-    on conflict (slug) do nothing;
+    insert into public.categories (slug, name, description, name_ar)
+    values (v_cat ->> 'slug', v_cat ->> 'name', v_cat ->> 'description', v_cat ->> 'name_ar')
+    on conflict (slug) do update set name_ar = coalesce(public.categories.name_ar, excluded.name_ar);
   end loop;
 
   for v_week in select value from jsonb_array_elements(v_data -> 'weeks') loop
@@ -2821,13 +3091,44 @@ begin
     end loop;
 
     if not exists (select 1 from public.weekly_quizzes where week_number = (v_week ->> 'week_number')::int) then
-      insert into public.weekly_quizzes (week_number, title, topic, description, opens_at, closes_at, status, is_sample)
+      insert into public.weekly_quizzes (week_number, title, topic, description, title_ar, topic_ar, description_ar,
+                                         opens_at, closes_at, status, is_sample)
       values ((v_week ->> 'week_number')::int, v_week ->> 'title', v_week ->> 'topic', v_week ->> 'description',
+              v_week ->> 'title_ar', v_week ->> 'topic_ar', v_week ->> 'description_ar',
               now(), now() + interval '7 days', 'draft', true)
       returning id into v_quiz;
       perform private.set_quiz_questions(v_quiz, v_ids);
+    else
+      -- Databases created before Arabic support: add the Arabic text to
+      -- sample weeks whose English text is unchanged.
+      update public.weekly_quizzes set
+        title_ar = v_week ->> 'title_ar', topic_ar = v_week ->> 'topic_ar', description_ar = v_week ->> 'description_ar'
+       where week_number = (v_week ->> 'week_number')::int and is_sample and title_ar is null
+         and title = v_week ->> 'title' and topic = v_week ->> 'topic';
     end if;
   end loop;
+
+  -- Databases created before Arabic support: add the Arabic translation to
+  -- sample question versions whose English wording is exactly the seeded one.
+  -- This fills in a translation of the same content, so the immutability
+  -- triggers are paused for this one statement only.
+  alter table public.question_versions disable trigger question_versions_immutable;
+  alter table public.question_options disable trigger question_options_immutable;
+  for v_week in select value from jsonb_array_elements(v_data -> 'weeks') loop
+    for v_q in select value from jsonb_array_elements(v_week -> 'questions') loop
+      update public.question_versions v set
+        question_text_ar = v_q ->> 'question_text_ar', explanation_ar = v_q ->> 'explanation_ar'
+        from public.questions q
+       where q.id = v.question_id and q.code = v_q ->> 'code'
+         and v.question_text_ar is null and v.question_text = v_q ->> 'question_text';
+      update public.question_options o set option_text_ar = v_q -> 'options_ar' ->> (o.position - 1)
+        from public.question_versions v join public.questions q on q.id = v.question_id
+       where o.question_version_id = v.id and q.code = v_q ->> 'code'
+         and o.option_text_ar is null and o.option_text = v_q -> 'options' ->> (o.position - 1);
+    end loop;
+  end loop;
+  alter table public.question_versions enable trigger question_versions_immutable;
+  alter table public.question_options enable trigger question_options_immutable;
 
   -- Keep generated codes ahead of the seeded ones.
   select max(substring(code from 3)::int) into v_max from public.questions where code ~ '^Q-[0-9]+$';

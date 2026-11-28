@@ -39,6 +39,9 @@ as $$
     'title', q.title,
     'topic', q.topic,
     'description', q.description,
+    'title_ar', q.title_ar,
+    'topic_ar', q.topic_ar,
+    'description_ar', q.description_ar,
     'opens_at', q.opens_at,
     'closes_at', case when q.status = 'closed' and q.closed_at is not null
                       then least(q.closes_at, greatest(q.closed_at, q.opens_at))
@@ -136,8 +139,9 @@ begin
                'quiz_question_id', w.id,
                'number', ord.n,
                'question_text', v.question_text,
+               'question_text_ar', v.question_text_ar,
                'options', (
-                 select jsonb_agg(jsonb_build_object('id', o.id, 'text', o.option_text) order by oo.n)
+                 select jsonb_agg(jsonb_build_object('id', o.id, 'text', o.option_text, 'text_ar', o.option_text_ar) order by oo.n)
                    from jsonb_array_elements_text(v_attempt.option_order -> (w.id::text))
                         with ordinality as oo(option_id, n)
                    join public.question_options o on o.id = oo.option_id::uuid
@@ -146,6 +150,7 @@ begin
                'correct_option_id', case when v_review then k.correct_option_id end,
                'is_correct',        case when v_review then coalesce(pa.is_correct, false) end,
                'explanation',       case when v_review then v.explanation end,
+               'explanation_ar',    case when v_review then v.explanation_ar end,
                'reference_url',     case when v_review then v.reference_url end
              ) order by ord.n), '[]'::jsonb)
         into v_questions
@@ -425,6 +430,7 @@ declare
   v_score    integer;
   v_new      jsonb;
   v_title    text;
+  v_title_ar text;
   v_name     text;
   r          record;
 begin
@@ -464,13 +470,14 @@ begin
   perform private.log_audit('attempt.submit', 'quiz_attempt', v_attempt.id::text,
                             jsonb_build_object('quiz_id', v_attempt.quiz_id, 'score', v_score));
 
-  select title into v_title from public.weekly_quizzes where id = v_attempt.quiz_id;
+  select title, title_ar into v_title, v_title_ar from public.weekly_quizzes where id = v_attempt.quiz_id;
   select full_name into v_name from public.profiles where id = v_uid;
 
   return jsonb_build_object(
     'attempt_id', v_attempt.id,
     'participant_name', v_name,
     'quiz_title', v_title,
+    'quiz_title_ar', v_title_ar,
     'score', v_score,
     'max_score', 5,
     'percentage', round(v_score * 100.0 / 5),
@@ -512,6 +519,8 @@ begin
                'week_number', q.week_number,
                'title', q.title,
                'topic', q.topic,
+               'title_ar', q.title_ar,
+               'topic_ar', q.topic_ar,
                'status', a.status,
                'score', a.score,
                'max_score', a.max_score,

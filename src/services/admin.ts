@@ -7,7 +7,7 @@ import type {
 } from '../types/domain';
 
 export async function listCategories(): Promise<Category[]> {
-  const { data, error } = await supabase.from('categories').select('id, slug, name, description').order('name');
+  const { data, error } = await supabase.from('categories').select('id, slug, name, name_ar, description').order('name');
   if (error) throw toAppError(error);
   return data as Category[];
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { env } from '../../lib/env';
+import { getLang } from '../../i18n';
 
 declare global {
   interface Window {
@@ -47,6 +48,7 @@ export function Turnstile({ onToken, resetKey }: { onToken: (token: string | und
         widgetId.current = window.turnstile.render(ref.current, {
           sitekey: env.turnstileSiteKey,
           theme: 'light',
+          language: getLang(),
           callback: (t: string) => cb.current(t),
           'expired-callback': () => cb.current(undefined),
           'error-callback': () => cb.current(undefined),

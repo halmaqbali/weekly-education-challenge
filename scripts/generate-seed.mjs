@@ -54,9 +54,9 @@ declare
   v_max   integer;
 begin
   for v_cat in select value from jsonb_array_elements(v_data -> 'categories') loop
-    insert into public.categories (slug, name, description)
-    values (v_cat ->> 'slug', v_cat ->> 'name', v_cat ->> 'description')
-    on conflict (slug) do nothing;
+    insert into public.categories (slug, name, description, name_ar)
+    values (v_cat ->> 'slug', v_cat ->> 'name', v_cat ->> 'description', v_cat ->> 'name_ar')
+    on conflict (slug) do update set name_ar = coalesce(public.categories.name_ar, excluded.name_ar);
   end loop;
 
   for v_week in select value from jsonb_array_elements(v_data -> 'weeks') loop
@@ -72,13 +72,44 @@ begin
     end loop;
 
     if not exists (select 1 from public.weekly_quizzes where week_number = (v_week ->> 'week_number')::int) then
-      insert into public.weekly_quizzes (week_number, title, topic, description, opens_at, closes_at, status, is_sample)
+      insert into public.weekly_quizzes (week_number, title, topic, description, title_ar, topic_ar, description_ar,
+                                         opens_at, closes_at, status, is_sample)
       values ((v_week ->> 'week_number')::int, v_week ->> 'title', v_week ->> 'topic', v_week ->> 'description',
+              v_week ->> 'title_ar', v_week ->> 'topic_ar', v_week ->> 'description_ar',
               now(), now() + interval '7 days', 'draft', true)
       returning id into v_quiz;
       perform private.set_quiz_questions(v_quiz, v_ids);
+    else
+      -- Databases created before Arabic support: add the Arabic text to
+      -- sample weeks whose English text is unchanged.
+      update public.weekly_quizzes set
+        title_ar = v_week ->> 'title_ar', topic_ar = v_week ->> 'topic_ar', description_ar = v_week ->> 'description_ar'
+       where week_number = (v_week ->> 'week_number')::int and is_sample and title_ar is null
+         and title = v_week ->> 'title' and topic = v_week ->> 'topic';
     end if;
   end loop;
+
+  -- Databases created before Arabic support: add the Arabic translation to
+  -- sample question versions whose English wording is exactly the seeded one.
+  -- This fills in a translation of the same content, so the immutability
+  -- triggers are paused for this one statement only.
+  alter table public.question_versions disable trigger question_versions_immutable;
+  alter table public.question_options disable trigger question_options_immutable;
+  for v_week in select value from jsonb_array_elements(v_data -> 'weeks') loop
+    for v_q in select value from jsonb_array_elements(v_week -> 'questions') loop
+      update public.question_versions v set
+        question_text_ar = v_q ->> 'question_text_ar', explanation_ar = v_q ->> 'explanation_ar'
+        from public.questions q
+       where q.id = v.question_id and q.code = v_q ->> 'code'
+         and v.question_text_ar is null and v.question_text = v_q ->> 'question_text';
+      update public.question_options o set option_text_ar = v_q -> 'options_ar' ->> (o.position - 1)
+        from public.question_versions v join public.questions q on q.id = v.question_id
+       where o.question_version_id = v.id and q.code = v_q ->> 'code'
+         and o.option_text_ar is null and o.option_text = v_q -> 'options' ->> (o.position - 1);
+    end loop;
+  end loop;
+  alter table public.question_versions enable trigger question_versions_immutable;
+  alter table public.question_options enable trigger question_options_immutable;
 
   -- Keep generated codes ahead of the seeded ones.
   select max(substring(code from 3)::int) into v_max from public.questions where code ~ '^Q-[0-9]+$';

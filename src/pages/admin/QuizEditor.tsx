@@ -19,6 +19,9 @@ function QuizDetailsForm({ quiz, nextWeek, onSaved }: { quiz?: AdminQuiz; nextWe
     title: quiz?.title ?? `Week ${nextWeek}: `,
     topic: quiz?.topic ?? '',
     description: quiz?.description ?? '',
+    title_ar: quiz?.title_ar ?? '',
+    topic_ar: quiz?.topic_ar ?? '',
+    description_ar: quiz?.description_ar ?? '',
     opens: toMuscatInput(quiz?.opens_at),
     closes: toMuscatInput(quiz?.closes_at),
   });
@@ -36,7 +39,9 @@ function QuizDetailsForm({ quiz, nextWeek, onSaved }: { quiz?: AdminQuiz; nextWe
     try {
       const q = await saveQuiz(quiz?.id ?? null, {
         week_number: Number(form.week_number), title: form.title.trim(), topic: form.topic.trim(),
-        description: form.description.trim(), opens_at: fromMuscatInput(form.opens), closes_at: fromMuscatInput(form.closes),
+        description: form.description.trim(),
+        title_ar: form.title_ar.trim(), topic_ar: form.topic_ar.trim(), description_ar: form.description_ar.trim(),
+        opens_at: fromMuscatInput(form.opens), closes_at: fromMuscatInput(form.closes),
       });
       setSaved(true);
       onSaved(q);
@@ -54,6 +59,12 @@ function QuizDetailsForm({ quiz, nextWeek, onSaved }: { quiz?: AdminQuiz; nextWe
         <Field label="Topic" htmlFor="topic"><Input id="topic" value={form.topic} disabled={locked} onChange={(e) => set('topic', e.target.value)} /></Field>
         <div className="sm:col-span-2"><Field label="Quiz title" htmlFor="title"><Input id="title" value={form.title} disabled={locked} onChange={(e) => set('title', e.target.value)} /></Field></div>
         <div className="sm:col-span-2"><Field label="Short description" htmlFor="desc"><Textarea id="desc" rows={2} value={form.description} disabled={locked} onChange={(e) => set('description', e.target.value)} /></Field></div>
+        <div dir="rtl" lang="ar" className="grid gap-4 rounded-xl bg-surface p-4 sm:col-span-2 sm:grid-cols-2">
+          <p className="text-sm font-semibold text-navy-900 sm:col-span-2" dir="ltr" lang="en">Arabic version <span className="font-normal text-slate-500">(optional, shown to participants who choose Arabic)</span></p>
+          <Field label="الموضوع" htmlFor="topic-ar"><Input id="topic-ar" value={form.topic_ar} disabled={locked} onChange={(e) => set('topic_ar', e.target.value)} /></Field>
+          <Field label="عنوان الاختبار" htmlFor="title-ar"><Input id="title-ar" value={form.title_ar} disabled={locked} onChange={(e) => set('title_ar', e.target.value)} placeholder={`الأسبوع ${form.week_number}: `} /></Field>
+          <div className="sm:col-span-2"><Field label="وصف قصير" htmlFor="desc-ar"><Textarea id="desc-ar" rows={2} value={form.description_ar} disabled={locked} onChange={(e) => set('description_ar', e.target.value)} /></Field></div>
+        </div>
         <Field label="Opens (Asia/Muscat)" htmlFor="opens"><Input id="opens" type="datetime-local" value={form.opens} disabled={locked} onChange={(e) => set('opens', e.target.value)} /></Field>
         <Field label="Closes (Asia/Muscat)" htmlFor="closes"><Input id="closes" type="datetime-local" value={form.closes} disabled={locked} onChange={(e) => set('closes', e.target.value)} /></Field>
         {error && <div className="sm:col-span-2"><Alert tone="red">{error}</Alert></div>}

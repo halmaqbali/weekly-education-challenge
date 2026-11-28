@@ -3,6 +3,7 @@ import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { Container } from './Layout';
 import { EmptyState, LoadingBlock } from '../ui/primitives';
+import { translate } from '../../i18n';
 
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
@@ -27,8 +28,8 @@ export function RequireAdmin({ children }: { children: ReactNode }) {
   if (!isAdmin) {
     return (
       <Container>
-        <EmptyState icon="shield" title="Administrator access required">
-          Your account does not have permission to view this page.
+        <EmptyState icon="shield" title={translate('Administrator access required')}>
+          {translate('Your account does not have permission to view this page.')}
         </EmptyState>
       </Container>
     );

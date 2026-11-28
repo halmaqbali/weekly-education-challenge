@@ -151,11 +151,15 @@ describe('protection of correct answers', () => {
       await db.as({ kind: 'user', id: uid });
       const review = await db.one<AttemptPayload>('select public.get_attempt($1)', [quiz]);
       expect(review.review_available).toBe(true);
+      expect(review.quiz.title_ar).toBe('الأسبوع 1: مدخل إلى اليونسكو');
       expect(review.questions).toHaveLength(5);
       for (const q of review.questions) {
         expect(q.correct_option_id).toBe(key[q.quiz_question_id]);
         expect(q.is_correct).toBe(true);
         expect(q.explanation).toBeTruthy();
+        expect(q.question_text_ar).toMatch(/[\u0600-\u06FF]/);
+        expect(q.explanation_ar).toMatch(/[\u0600-\u06FF]/);
+        expect(q.options.every((o) => /[\u0600-\u06FF\d]/.test(o.text_ar ?? ''))).toBe(true);
         expect(q.reference_url).toMatch(/^https:\/\/(www\.unesco\.org|sdgs\.un\.org|www\.un\.org|lifelonglearning-toolkit\.uil\.unesco\.org)\//);
       }
     }));

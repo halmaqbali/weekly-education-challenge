@@ -50,6 +50,13 @@ const quizzes = [
   { id: 'q2', week_number: 2, title: 'Week 2: Sustainable Development Goal 4', topic: 'Sustainable Development Goal 4', description: 'Explore SDG 4, the global goal for quality education.', opens_at: iso(-DAY), closes_at: iso(6 * DAY), phase: 'open', question_count: 5, my_attempt_status: null },
   { id: 'q1', week_number: 1, title: 'Week 1: Introduction to UNESCO', topic: 'Introduction to UNESCO', description: 'What UNESCO is and how it works.', opens_at: iso(-8 * DAY), closes_at: iso(-DAY), phase: 'closed', question_count: 5, my_attempt_status: 'submitted' },
 ];
+// Arabic versions from the real sample data, matched by the English text.
+const sample = JSON.parse(readFileSync(join(ROOT, 'supabase/seed-data/sample-questions.json'), 'utf8'));
+const sampleQuestions = sample.weeks.flatMap((w) => w.questions);
+for (const q of quizzes) {
+  const w = sample.weeks.find((x) => x.week_number === q.week_number);
+  Object.assign(q, { title_ar: w.title_ar, topic_ar: w.topic_ar, description_ar: w.description_ar });
+}
 const overview = { server_time: new Date().toISOString(), quizzes };
 const attempt = {
   server_time: new Date().toISOString(), participant_name: 'Amal Al Harthy', quiz: quizzes[2],
@@ -62,7 +69,9 @@ const attempt = {
     ['Which practice supports inclusive education?', ['Providing accessible learning opportunities for students with disabilities', 'Excluding students with learning difficulties', 'Restricting education to selected communities', 'Preventing adults from accessing education']],
     ['What is the target year of the UN 2030 Agenda for Sustainable Development?', ['2025', '2030', '2040', '2050']],
   ].map(([text, opts], i) => ({
-    quiz_question_id: `qq${i}`, number: i + 1, question_text: text, options: opts.map((t, j) => ({ id: `o${i}${j}`, text: t })),
+    quiz_question_id: `qq${i}`, number: i + 1, question_text: text,
+    question_text_ar: sampleQuestions.find((q) => q.question_text === text)?.question_text_ar,
+    options: opts.map((t, j) => ({ id: `o${i}${j}`, text: t, text_ar: sampleQuestions.find((q) => q.question_text === text)?.options_ar[j] })),
     selected_option_id: i === 0 ? 'o01' : null, correct_option_id: null, is_correct: null, explanation: null, reference_url: null,
   })),
 };
@@ -156,6 +165,68 @@ for (const vp of viewports) {
     }
     await context.close();
   }
+}
+
+// Arabic, right-to-left: key pages on a phone and a desktop.
+const arabicPages = [
+  { path: '', expect: 'تحدي المعرفة التربوية الأسبوعي', role: 'heading', check: async (p) => { await p.getByText('الهدف 4 من أهداف التنمية المستدامة').first().waitFor(); } },
+  { path: 'register', expect: 'انضم إلى التحدي', role: 'heading' },
+  { path: 'quiz', auth: true, expect: 'السؤال 2 من 5', role: 'text', check: async (p) => { await p.getByText('ما الغاية الرئيسية للهدف 4 من أهداف التنمية المستدامة؟').waitFor(); } },
+  { path: 'dashboard', auth: true, expect: 'مرحبًا، Amal Al Harthy', role: 'heading', check: async (p) => { await p.getByText('الخطوات الأولى').waitFor(); } },
+  { path: 'privacy', expect: 'سياسة الخصوصية', role: 'heading' },
+];
+for (const vp of viewports.filter((v) => v.name !== 'tablet')) {
+  for (const pg of arabicPages) {
+    const label = `${vp.name} /${pg.path} (Arabic)`;
+    const context = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, isMobile: vp.isMobile, hasTouch: vp.hasTouch, deviceScaleFactor: shots ? 2 : 1 });
+    await context.addInitScript(() => localStorage.setItem('wekc.lang', 'ar'));
+    if (pg.auth) await context.addInitScript((s) => localStorage.setItem('sb-mock-auth-token', s), JSON.stringify(session));
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await mockSupabase(page);
+    try {
+      await page.goto(`${ORIGIN}${BASE}${pg.path}`, { waitUntil: 'networkidle' });
+      const target = pg.role === 'heading' ? page.getByRole('heading', { name: pg.expect }).first() : page.getByText(pg.expect).first();
+      await target.waitFor({ timeout: 8000 });
+      if (pg.check) await pg.check(page);
+      const dir = await page.evaluate(() => document.documentElement.dir);
+      if (dir !== 'rtl') throw new Error(`expected dir=rtl, got ${dir}`);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      if (overflow > 1) throw new Error(`horizontal overflow of ${overflow}px`);
+      if (errors.length) throw new Error(`page errors: ${errors.join('; ')}`);
+      if (shots && ['', 'quiz', 'dashboard'].includes(pg.path)) {
+        await page.screenshot({ path: join(ROOT, `docs/screenshots/${vp.name}-${pg.path || 'home'}-ar.png`), fullPage: vp.name === 'phone' ? false : true });
+      }
+      passed++;
+      console.log(`✓ ${label}`);
+    } catch (err) {
+      failures.push(`${label}: ${err.message}`);
+      console.log(`✗ ${label}: ${err.message}`);
+    }
+    await context.close();
+  }
+}
+
+// The language switch changes the page without reloading.
+{
+  const context = await browser.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  await mockSupabase(page);
+  try {
+    await page.goto(`${ORIGIN}${BASE}`, { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: 'التبديل إلى العربية' }).tap();
+    await page.getByRole('heading', { name: 'تحدي المعرفة التربوية الأسبوعي' }).waitFor({ timeout: 5000 });
+    if ((await page.evaluate(() => document.documentElement.dir)) !== 'rtl') throw new Error('direction did not switch');
+    await page.getByRole('button', { name: 'Switch to English' }).tap();
+    await page.getByRole('heading', { name: 'Weekly Education Knowledge Challenge' }).waitFor({ timeout: 5000 });
+    passed++;
+    console.log('✓ phone: language switch');
+  } catch (err) {
+    failures.push(`language switch: ${err.message}`);
+    console.log(`✗ language switch: ${err.message}`);
+  }
+  await context.close();
 }
 
 // Answer selection works by touch on a phone.

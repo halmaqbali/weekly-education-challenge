@@ -93,18 +93,20 @@ export async function withDb(fn: (db: Db) => Promise<void>): Promise<void> {
 
 export type AttemptPayload = {
   participant_name: string;
-  quiz: { id: string; phase: string; title: string };
+  quiz: { id: string; phase: string; title: string; title_ar?: string | null };
   attempt: { id: string; status: string; score: number | null; percentage: number | null } | null;
   review_available: boolean;
   questions: Array<{
     quiz_question_id: string;
     number: number;
     question_text: string;
-    options: Array<{ id: string; text: string }>;
+    question_text_ar?: string | null;
+    options: Array<{ id: string; text: string; text_ar?: string | null }>;
     selected_option_id: string | null;
     correct_option_id?: string | null;
     is_correct?: boolean | null;
     explanation?: string | null;
+    explanation_ar?: string | null;
     reference_url?: string | null;
   }>;
 };

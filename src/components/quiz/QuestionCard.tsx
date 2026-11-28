@@ -1,8 +1,7 @@
 import type { AttemptQuestion } from '../../types/domain';
 import { cx } from '../ui/primitives';
 import { Icon } from '../ui/Icon';
-
-const LETTERS = ['A', 'B', 'C', 'D'];
+import { optionLetter, useI18n } from '../../i18n';
 
 /** One question with four selectable answers. Never shows correctness. */
 export function QuestionCard({ question, total, selected, onSelect, disabled }: {
@@ -13,11 +12,12 @@ export function QuestionCard({ question, total, selected, onSelect, disabled }: 
   disabled?: boolean;
 }) {
   const groupId = `q-${question.quiz_question_id}`;
+  const { t, pick, lang } = useI18n();
   return (
     <fieldset className="animate-fade-up" key={question.quiz_question_id}>
       <legend className="w-full">
-        <span className="text-sm font-semibold text-teal-600">Question {question.number} of {total}</span>
-        <span id={`${groupId}-text`} className="mt-2 block font-display text-xl font-bold leading-snug text-navy-900 sm:text-2xl">{question.question_text}</span>
+        <span className="text-sm font-semibold text-teal-600">{t('Question {n} of {total}', { n: question.number, total })}</span>
+        <span id={`${groupId}-text`} className="mt-2 block font-display text-xl font-bold leading-snug text-navy-900 sm:text-2xl">{pick(question.question_text, question.question_text_ar)}</span>
       </legend>
       <div className="mt-6 space-y-3" role="radiogroup" aria-labelledby={`${groupId}-text`}>
         {question.options.map((opt, i) => {
@@ -33,9 +33,9 @@ export function QuestionCard({ question, total, selected, onSelect, disabled }: 
                 onChange={() => onSelect(opt.id)} className="sr-only" />
               <span className={cx('flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-bold',
                 isSelected ? 'bg-brand-600 text-white' : 'bg-navy-50 text-navy-700')}>
-                {isSelected ? <Icon name="check" className="h-5 w-5" /> : LETTERS[i]}
+                {isSelected ? <Icon name="check" className="h-5 w-5" /> : optionLetter(i, lang)}
               </span>
-              <span className="text-[15px] text-navy-900 sm:text-base">{opt.text}</span>
+              <span className="text-[15px] text-navy-900 sm:text-base">{pick(opt.text, opt.text_ar)}</span>
             </label>
           );
         })}

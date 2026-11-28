@@ -11,6 +11,7 @@ import { QuestionPreview } from './QuestionPreview';
 const empty: QuestionInput = {
   category: '', topic: '', difficulty: 'medium', status: 'active', question_text: '',
   options: ['', '', '', ''], correct_option: 'A', explanation: '', reference_url: 'https://',
+  question_text_ar: '', options_ar: ['', '', '', ''], explanation_ar: '',
 };
 const LETTERS: OptionLetter[] = ['A', 'B', 'C', 'D'];
 
@@ -28,7 +29,8 @@ export function QuestionEditor() {
     if (existing.data) {
       const q = existing.data;
       setForm({ category: q.category, topic: q.topic, difficulty: q.difficulty, status: q.status, question_text: q.question_text,
-        options: [...q.options], correct_option: q.correct_option, explanation: q.explanation, reference_url: q.reference_url, code: q.code });
+        options: [...q.options], correct_option: q.correct_option, explanation: q.explanation, reference_url: q.reference_url, code: q.code,
+        question_text_ar: q.question_text_ar ?? '', options_ar: q.options_ar ? [...q.options_ar] : ['', '', '', ''], explanation_ar: q.explanation_ar ?? '' });
     }
   }, [existing.data]);
 
@@ -49,6 +51,9 @@ export function QuestionEditor() {
     if (new Set(form.options.map((o) => o.trim().toLowerCase())).size !== 4) return 'Answer options must be different.';
     if (form.explanation.trim().length < 5) return 'Enter an explanation of the correct answer.';
     if (!/^https:\/\/\S+$/.test(form.reference_url.trim())) return 'The reference must be an https:// URL to an official source.';
+    const arOptions = form.options_ar ?? [];
+    if (arOptions.some((o) => o.trim()) && arOptions.some((o) => !o.trim())) return 'Arabic: fill in all four answer options, or leave them all empty.';
+    if (form.question_text_ar?.trim() && form.question_text_ar.trim().length < 5) return 'Arabic question text is too short.';
     return null;
   }
 
@@ -112,6 +117,28 @@ export function QuestionEditor() {
           <Field label="Official reference URL" htmlFor="ref" hint="Link to an official UNESCO or United Nations page that supports the answer.">
             <Input id="ref" type="url" value={form.reference_url} onChange={(e) => set('reference_url', e.target.value)} maxLength={500} />
           </Field>
+        </Card>
+        <Card className="space-y-4" >
+          <div>
+            <h2 className="font-semibold text-navy-900">Arabic version <span className="font-normal text-slate-500">(optional)</span></h2>
+            <p className="text-sm text-slate-500">Shown to participants who choose Arabic. Options are in the same order as above, so the correct answer is the same letter. If left empty, the English text is shown.</p>
+          </div>
+          <div dir="rtl" lang="ar" className="space-y-4">
+            <Field label="نص السؤال" htmlFor="qtext-ar"><Textarea id="qtext-ar" rows={3} value={form.question_text_ar ?? ''} onChange={(e) => set('question_text_ar', e.target.value)} maxLength={1000} /></Field>
+            <fieldset>
+              <legend className="mb-2 text-sm font-semibold text-navy-900">خيارات الإجابة</legend>
+              <div className="space-y-2">
+                {['أ', 'ب', 'ج', 'د'].map((L, i) => (
+                  <div key={L} className="flex items-center gap-3">
+                    <span className={`w-6 text-sm font-bold ${form.correct_option === LETTERS[i] ? 'text-emerald-700' : 'text-slate-600'}`}>{L}</span>
+                    <Input value={form.options_ar?.[i] ?? ''} aria-label={`Arabic option ${LETTERS[i]}`} maxLength={500}
+                      onChange={(e) => set('options_ar', (form.options_ar ?? ['', '', '', '']).map((o, j) => (j === i ? e.target.value : o)))} />
+                  </div>
+                ))}
+              </div>
+            </fieldset>
+            <Field label="شرح الإجابة الصحيحة" htmlFor="expl-ar"><Textarea id="expl-ar" rows={3} value={form.explanation_ar ?? ''} onChange={(e) => set('explanation_ar', e.target.value)} maxLength={2000} /></Field>
+          </div>
         </Card>
         {error && <Alert tone="red">{error}</Alert>}
         <div className="flex flex-wrap gap-2">

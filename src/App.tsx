@@ -14,6 +14,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { AccountPage } from './pages/AccountPage';
 import { PrivacyPage } from './pages/PrivacyPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { useI18n } from './i18n';
 
 // The admin area is loaded on demand so participants never download it.
 const AdminApp = lazy(() => import('./pages/admin/AdminApp'));
@@ -38,6 +39,8 @@ function ScrollToTop() {
 }
 
 export function AppRoutes() {
+  // Re-render the whole tree when the language changes.
+  useI18n();
   return (
     <>
       <AuthLinkRedirect />

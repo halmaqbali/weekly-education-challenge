@@ -1,3 +1,5 @@
+import { translate } from '../i18n';
+
 /** Turns Supabase / PostgREST / Auth errors into friendly, safe messages. */
 export class AppError extends Error {
   constructor(
@@ -32,17 +34,17 @@ export function toAppError(err: unknown): AppError {
   if (err instanceof AppError) return err;
   const e = (err ?? {}) as ErrorLike;
   const code = e.code;
-  if (code && AUTH_MESSAGES[code]) return new AppError(AUTH_MESSAGES[code], code, e.status);
+  if (code && AUTH_MESSAGES[code]) return new AppError(translate(AUTH_MESSAGES[code]), code, e.status);
 
   const msg = e.message ?? 'Something went wrong. Please try again.';
-  if (/Signups not allowed for otp/i.test(msg)) return new AppError(AUTH_MESSAGES.otp_disabled!, 'otp_disabled', 400);
+  if (/Signups not allowed for otp/i.test(msg)) return new AppError(translate(AUTH_MESSAGES.otp_disabled!), 'otp_disabled', 400);
   if (/Database error saving new user/i.test(msg)) {
-    return new AppError('We could not create your account. Please check your name contains only letters and spaces.', 'signup_failed', 400);
+    return new AppError(translate('We could not create your account. Please check your name contains only letters and spaces.'), 'signup_failed', 400);
   }
-  if (/JWT expired|invalid JWT/i.test(msg)) return new AppError('Your session has expired. Please sign in again.', 'session_expired', 401);
+  if (/JWT expired|invalid JWT/i.test(msg)) return new AppError(translate('Your session has expired. Please sign in again.'), 'session_expired', 401);
   if (/Failed to fetch|NetworkError/i.test(msg)) {
-    return new AppError('We could not reach the server. Check your connection and try again.', 'network', 0);
+    return new AppError(translate('We could not reach the server. Check your connection and try again.'), 'network', 0);
   }
   // PostgREST forwards our own RAISE messages, which are written for users.
-  return new AppError(msg, code, e.status);
+  return new AppError(translate(msg), code, e.status);
 }
