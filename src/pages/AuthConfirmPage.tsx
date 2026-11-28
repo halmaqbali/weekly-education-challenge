@@ -21,6 +21,8 @@ function readLinkError(params: URLSearchParams): { code: string | null; descript
 /**
  * Landing page for verification and sign-in links. The email template sends
  * `token_hash` so the link works on any device (no PKCE verifier needed).
+ * With Supabase's default templates the link returns with a PKCE `code`,
+ * which must be opened in the browser that requested it.
  */
 export function AuthConfirmPage() {
   const [params] = useSearchParams();
@@ -45,11 +47,30 @@ export function AuthConfirmPage() {
       }
       try {
         if (tokenHash) {
+          // Custom templates: token_hash links work on any device.
           await verifyEmailToken(tokenHash);
         } else {
-          // PKCE links (?code=...) are exchanged automatically by supabase-js.
+          // Default Supabase templates: the link goes through Supabase's verify
+          // endpoint and comes back with ?code=... (PKCE, exchanged by supabase-js
+          // during initialisation) or, for older links, #access_token=...
           const { data } = await supabase.auth.getSession();
-          if (!data.session) throw new Error('missing');
+          if (!data.session) {
+            const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+            const accessToken = hash.get('access_token');
+            const refreshToken = hash.get('refresh_token');
+            if (accessToken && refreshToken) {
+              const { error } = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+              if (error) throw error;
+            } else if (params.get('code')) {
+              setState({
+                kind: 'error',
+                message: 'Please open the link on the same device and in the same browser where you requested it. If you did, request a new link.',
+              });
+              return;
+            } else {
+              throw new Error('missing');
+            }
+          }
         }
         navigate(next, { replace: true });
       } catch (err) {

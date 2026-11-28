@@ -15,7 +15,8 @@ const authService = vi.hoisted(() => ({
   PRIVACY_POLICY_VERSION: '1.0',
 }));
 vi.mock('../../src/services/auth', () => authService);
-vi.mock('../../src/lib/supabase', () => ({ supabase: { auth: { getSession: async () => ({ data: { session: null } }) } } }));
+const sessionState = vi.hoisted(() => ({ value: null as null | { user: { id: string } } }));
+vi.mock('../../src/lib/supabase', () => ({ supabase: { auth: { getSession: async () => ({ data: { session: sessionState.value } }), setSession: vi.fn() } } }));
 
 import { RegisterPage } from '../../src/pages/RegisterPage';
 import { SignInPage } from '../../src/pages/SignInPage';
@@ -37,6 +38,7 @@ const renderAt = (path: string, element: React.ReactNode, routePath = '*') =>
 beforeEach(() => {
   vi.clearAllMocks();
   authState.value = { user: null, session: null, isAdmin: false, loading: false };
+  sessionState.value = null;
 });
 
 describe('registration', () => {
@@ -114,6 +116,18 @@ describe('email verification link', () => {
     renderAt('/auth/confirm?error=access_denied&error_code=otp_expired', <AuthConfirmPage />, '/auth/confirm');
     expect(await screen.findByRole('heading', { name: /link expired/i })).toBeInTheDocument();
     expect(authService.verifyEmailToken).not.toHaveBeenCalled();
+  });
+
+  it('accepts links from the default Supabase templates (PKCE code)', async () => {
+    sessionState.value = { user: { id: 'u1' } };
+    renderAt('/auth/confirm?next=/dashboard&code=pkce-code', <AuthConfirmPage />, '/auth/confirm');
+    expect(await screen.findByText('Dashboard page')).toBeInTheDocument();
+    expect(authService.verifyEmailToken).not.toHaveBeenCalled();
+  });
+
+  it('explains when a PKCE link is opened in a different browser', async () => {
+    renderAt('/auth/confirm?next=/quiz&code=pkce-code', <AuthConfirmPage />, '/auth/confirm');
+    expect(await screen.findByText(/same device and in the same browser/i)).toBeInTheDocument();
   });
 
   it('ignores off-site redirect targets', async () => {
