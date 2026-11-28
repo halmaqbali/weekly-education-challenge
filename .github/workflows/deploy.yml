@@ -71,8 +71,10 @@ jobs:
       - name: Build
         env:
           VITE_BASE_PATH: /${{ github.event.repository.name }}/
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          # Public values (they ship in the site's JavaScript anyway). Repository
+          # variables, when set, take precedence. Never put secret keys here.
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://gvlughilbngsqzlptiwn.supabase.co' }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_E_oFpWFGjwBsoxuQwruXcg_NO2VfABA' }}
           VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
           VITE_ORGANISER_NAME: ${{ vars.VITE_ORGANISER_NAME }}
           VITE_CONTACT_EMAIL: ${{ vars.VITE_CONTACT_EMAIL }}
