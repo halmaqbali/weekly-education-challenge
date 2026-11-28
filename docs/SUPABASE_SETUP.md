@@ -19,7 +19,7 @@ supabase db push                       # applies supabase/migrations/*
 psql "$(supabase db url)" -f supabase/seed.sql   # or paste seed.sql into the SQL editor
 ```
 
-Without the CLI, run each file in `supabase/migrations/` in order in **SQL Editor**, then `supabase/seed.sql`.
+Without the CLI (simplest): open **SQL Editor → New query**, paste the whole of `supabase/setup.sql` (all migrations plus the seed in one file), and click **Run**. Run it once, on an empty project. After changing migrations or the seed, regenerate it with `npm run setup:sql`.
 
 The seed creates the four sample weeks starting from the most recent Sunday (Asia/Muscat), so week 1 is open immediately. To choose another start date, sign in as an administrator and use **Admin → Settings → Sample quiz schedule**, or run:
 
