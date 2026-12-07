@@ -54,6 +54,8 @@ The app always sends `emailRedirectTo = https://<user>.github.io/<repo>/auth/con
 - *Magic Link*: subject "Your sign-in link for the Weekly Education Knowledge Challenge", body from `supabase/templates/magic_link.html`.
 - *Confirm signup*: subject "Confirm your email for the Weekly Education Knowledge Challenge", body from `supabase/templates/confirmation.html`.
 
+Both templates link to the site's `/auth/confirm` page with `token_hash`, and that page asks the person to press **Confirm** before it uses the token. This matters for work and university mailboxes: Microsoft Outlook Safe Links and similar scanners open every link in an email to check it, and because sign-in links work only once, a link that signed in on open would already be used up when the person clicks it. Do not switch back to `{{ .ConfirmationURL }}`, which is consumed by the scanner's visit.
+
 The templates deliberately do not include the participant's name, so a bot cannot use the name field to inject links into emails sent from your domain.
 
 **Authentication → Rate Limits**: keep the defaults or tighten them, for example 30 emails per hour, 30 verifications per 5 minutes per IP. The app also enforces a 60-second resend cooldown.

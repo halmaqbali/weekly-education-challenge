@@ -1,18 +1,24 @@
 <!doctype html>
 <html lang="en">
+  <!-- The button opens the site's confirm page, where the person presses "Confirm".
+       Email security scanners (such as Outlook Safe Links) open links but do not
+       press buttons, so the one-time link is not used up before the person clicks. -->
   <body style="margin:0;background:#f5f9fc;font-family:Arial,Helvetica,sans-serif;color:#0b2540">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px">
       <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden">
         <tr><td style="background:#0e3a63;background:linear-gradient(135deg,#0e3a63,#1f66c4);padding:28px;color:#ffffff">
-          <p style="margin:0;font-size:13px;color:#c8f2ea">Weekly Education Knowledge Challenge</p>
+          <p style="margin:0;font-size:13px;color:#c8f2ea">Weekly Education Knowledge Challenge · تحدي المعرفة التربوية الأسبوعي</p>
           <h1 style="margin:8px 0 0;font-size:22px">Confirm your email address</h1>
+          <h1 dir="rtl" lang="ar" style="margin:6px 0 0;font-size:22px;text-align:right">أكّد بريدك الإلكتروني</h1>
         </td></tr>
         <tr><td style="padding:28px">
-          <p style="margin:0 0 20px;color:#334155">Thanks for registering! Confirm your email address to start this week's challenge.</p>
-          <a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email"
-             style="display:inline-block;background:#14a998;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:10px">Confirm and start</a>
+          <p style="margin:0 0 12px;color:#334155">Thanks for registering! Click the button, then press <strong>Confirm</strong> on the page that opens to start this week's challenge.</p>
+          <p dir="rtl" lang="ar" style="margin:0 0 20px;color:#334155;text-align:right">شكرًا لتسجيلك! اضغط على الزر، ثم اضغط <strong>تأكيد</strong> في الصفحة التي تفتح لتبدأ تحدي هذا الأسبوع.</p>
+          <a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=signup"
+             style="display:inline-block;background:#14a998;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:10px">Confirm my email · تأكيد بريدي</a>
           <p style="margin:24px 0 0;font-size:13px;color:#64748b">This link expires in 1 hour and can be used once. If you did not register, you can safely ignore this email and no account will be activated.</p>
-          <p style="margin:16px 0 0;font-size:11px;color:#94a3b8">An independent educational initiative, not affiliated with UNESCO.</p>
+          <p dir="rtl" lang="ar" style="margin:8px 0 0;font-size:13px;color:#64748b;text-align:right">تنتهي صلاحية هذا الرابط خلال ساعة ويُستخدم مرة واحدة. إذا لم تسجّل، يمكنك تجاهل هذه الرسالة ولن يُفعَّل أي حساب.</p>
+          <p style="margin:16px 0 0;font-size:11px;color:#94a3b8">An independent educational initiative, not affiliated with UNESCO. · مبادرة تعليمية مستقلة، غير تابعة لليونسكو.</p>
         </td></tr>
       </table>
     </td></tr></table>
