@@ -44,7 +44,7 @@ A public weekly quiz platform about UNESCO, education and sustainable developmen
 ├── docs/                          Setup, deployment, database and launch checklists, screenshots
 ├── public/                        favicon, .nojekyll
 ├── scripts/
-│   ├── generate-seed.mjs          Builds supabase/seed.sql from the sample JSON
+│   ├── generate-seed.mjs          Builds supabase/seed.sql and fill-arabic.sql from the sample JSON
 │   ├── test-db.sh                 Throwaway Postgres with migrations and seed (local tests)
 │   ├── run-db-tests.sh            Runs the database test suite
 │   └── check-build.mjs            GitHub Pages and secret-leak checks on dist/
@@ -62,6 +62,7 @@ A public weekly quiz platform about UNESCO, education and sustainable developmen
 │   ├── templates/                 Magic-link and confirmation email templates
 │   ├── seed-data/sample-questions.json
 │   ├── seed.sql                   Generated: categories, badges, 20 questions, 4 sample weeks
+│   ├── fill-arabic.sql            Generated: fills in Arabic for the sample content (used by the upgrade)
 │   └── config.toml                Local Supabase CLI settings
 └── tests/
     ├── unit/                      Validation, helpers, registration/sign-in/verification pages, quiz UI
