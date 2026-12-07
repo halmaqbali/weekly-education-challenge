@@ -159,3 +159,22 @@ describe('admin route guard', () => {
     expect(screen.queryByText('Secret admin')).not.toBeInTheDocument();
   });
 });
+
+describe('check-email resend wait', () => {
+  it('keeps "Resend link" locked for 3 minutes, counting down as m:ss', async () => {
+    vi.useFakeTimers();
+    try {
+      const { CheckEmail, RESEND_COOLDOWN_SECONDS } = await import('../../src/components/auth/CheckEmail');
+      const { act } = await import('@testing-library/react');
+      expect(RESEND_COOLDOWN_SECONDS).toBe(180);
+      render(<CheckEmail email="a@example.org" onResend={vi.fn()} onChangeEmail={vi.fn()} />);
+      expect(screen.getByRole('button', { name: 'Resend link in 3:00' })).toBeDisabled();
+      for (let i = 0; i < 61; i++) await act(async () => { vi.advanceTimersByTime(1000); });
+      expect(screen.getByRole('button', { name: 'Resend link in 1:59' })).toBeDisabled();
+      for (let i = 0; i < 119; i++) await act(async () => { vi.advanceTimersByTime(1000); });
+      expect(screen.getByRole('button', { name: 'Resend link' })).toBeEnabled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
