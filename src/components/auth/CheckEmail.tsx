@@ -5,7 +5,10 @@ import { Turnstile, captchaRequired } from './Turnstile';
 import { toAppError } from '../../lib/errors';
 import { useI18n } from '../../i18n';
 
-export const RESEND_COOLDOWN_SECONDS = 60;
+/** Wait before the "Resend link" button unlocks: 3 minutes. */
+export const RESEND_COOLDOWN_SECONDS = 180;
+
+const asClock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 /** "Check your inbox" panel with a rate-limited resend button. */
 export function CheckEmail({ email, onResend, onChangeEmail }: {
@@ -50,7 +53,7 @@ export function CheckEmail({ email, onResend, onChangeEmail }: {
       <div className="mt-6 flex flex-col items-center gap-3">
         {cooldown <= 0 && <Turnstile onToken={setToken} resetKey={resetKey} />}
         <Button variant="secondary" onClick={resend} loading={busy} disabled={cooldown > 0 || (captchaRequired() && !token)}>
-          {cooldown > 0 ? t('Resend link in {s}s', { s: cooldown }) : t('Resend link')}
+          {cooldown > 0 ? t('Resend link in {time}', { time: asClock(cooldown) }) : t('Resend link')}
         </Button>
         <button className="text-sm font-medium text-brand-700 underline" onClick={onChangeEmail}>{t('Use a different email address')}</button>
       </div>

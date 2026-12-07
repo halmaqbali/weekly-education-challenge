@@ -105,7 +105,7 @@ export const AR: Record<string, string> = {
   "We sent a secure link to": "أرسلنا رابطًا آمنًا إلى",
   "Open it in this browser to continue. The link expires in one hour and can be used once.": "افتحه في هذا المتصفح للمتابعة. تنتهي صلاحية الرابط خلال ساعة ويُستخدم مرة واحدة.",
   "Can't find it? Check your spam or promotions folder.": "لم تجده؟ تحقّق من مجلد الرسائل غير المرغوب فيها أو العروض.",
-  "Resend link in {s}s": "إعادة الإرسال بعد {s} ثانية",
+  "Resend link in {time}": "إعادة الإرسال بعد {time}",
   "Resend link": "إعادة إرسال الرابط",
   "Use a different email address": "استخدم بريدًا إلكترونيًا آخر",
   "A new link is on its way.": "رابط جديد في طريقه إليك.",
