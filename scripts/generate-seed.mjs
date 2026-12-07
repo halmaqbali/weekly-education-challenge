@@ -9,7 +9,7 @@ const data = JSON.parse(readFileSync(join(root, 'supabase/seed-data/sample-quest
 
 // Dollar-quote the JSON so no escaping is needed.
 const json = JSON.stringify(data, null, 2);
-if (json.includes('$json$') || json.includes('$seed$')) {
+if (json.includes('$json$') || json.includes('$seed$') || json.includes('$fill$')) {
   throw new Error('Seed data must not contain dollar-quote markers');
 }
 
@@ -79,37 +79,8 @@ begin
               now(), now() + interval '7 days', 'draft', true)
       returning id into v_quiz;
       perform private.set_quiz_questions(v_quiz, v_ids);
-    else
-      -- Databases created before Arabic support: add the Arabic text to
-      -- sample weeks whose English text is unchanged.
-      update public.weekly_quizzes set
-        title_ar = v_week ->> 'title_ar', topic_ar = v_week ->> 'topic_ar', description_ar = v_week ->> 'description_ar'
-       where week_number = (v_week ->> 'week_number')::int and is_sample and title_ar is null
-         and title = v_week ->> 'title' and topic = v_week ->> 'topic';
     end if;
   end loop;
-
-  -- Databases created before Arabic support: add the Arabic translation to
-  -- sample question versions whose English wording is exactly the seeded one.
-  -- This fills in a translation of the same content, so the immutability
-  -- triggers are paused for this one statement only.
-  alter table public.question_versions disable trigger question_versions_immutable;
-  alter table public.question_options disable trigger question_options_immutable;
-  for v_week in select value from jsonb_array_elements(v_data -> 'weeks') loop
-    for v_q in select value from jsonb_array_elements(v_week -> 'questions') loop
-      update public.question_versions v set
-        question_text_ar = v_q ->> 'question_text_ar', explanation_ar = v_q ->> 'explanation_ar'
-        from public.questions q
-       where q.id = v.question_id and q.code = v_q ->> 'code'
-         and v.question_text_ar is null and v.question_text = v_q ->> 'question_text';
-      update public.question_options o set option_text_ar = v_q -> 'options_ar' ->> (o.position - 1)
-        from public.question_versions v join public.questions q on q.id = v.question_id
-       where o.question_version_id = v.id and q.code = v_q ->> 'code'
-         and o.option_text_ar is null and o.option_text = v_q -> 'options' ->> (o.position - 1);
-    end loop;
-  end loop;
-  alter table public.question_versions enable trigger question_versions_immutable;
-  alter table public.question_options enable trigger question_options_immutable;
 
   -- Keep generated codes ahead of the seeded ones.
   select max(substring(code from 3)::int) into v_max from public.questions where code ~ '^Q-[0-9]+$';
@@ -127,5 +98,77 @@ end;
 $seed$;
 `;
 
-writeFileSync(join(root, 'supabase/seed.sql'), sql);
-console.log('Wrote supabase/seed.sql');
+// Arabic translations of the sample content, for databases whose sample rows
+// have no Arabic yet. Used at the end of seed.sql and in upgrade-bilingual.sql.
+// It only fills Arabic fields that are empty and never inserts or deletes
+// rows, so quizzes, attempts and scores are not affected.
+const fill = `-- Fill in the Arabic text of the sample categories, weeks and questions.
+-- Matches rows by category slug, sample week number and question code, and
+-- only where the English wording is still the seeded one (spacing ignored),
+-- so content an administrator has rewritten is left alone. Only empty Arabic
+-- fields are filled. Safe to run more than once.
+create or replace function private.same_text(a text, b text)
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$ select regexp_replace(btrim(coalesce(a, '')), '\\s+', ' ', 'g')
+           = regexp_replace(btrim(coalesce(b, '')), '\\s+', ' ', 'g') $$;
+
+do $fill$
+declare
+  v_data jsonb := $json$${json}$json$::jsonb;
+  v_week jsonb;
+  v_q    jsonb;
+begin
+  update public.categories c set name_ar = x ->> 'name_ar'
+    from jsonb_array_elements(v_data -> 'categories') x
+   where c.slug = x ->> 'slug' and nullif(btrim(c.name_ar), '') is null;
+
+  for v_week in select value from jsonb_array_elements(v_data -> 'weeks') loop
+    update public.weekly_quizzes w set
+      title_ar       = coalesce(nullif(btrim(w.title_ar), ''), v_week ->> 'title_ar'),
+      topic_ar       = coalesce(nullif(btrim(w.topic_ar), ''), v_week ->> 'topic_ar'),
+      description_ar = coalesce(nullif(btrim(w.description_ar), ''), v_week ->> 'description_ar')
+     where w.week_number = (v_week ->> 'week_number')::int and w.is_sample
+       and private.same_text(w.title, v_week ->> 'title')
+       and (nullif(btrim(w.title_ar), '') is null or nullif(btrim(w.topic_ar), '') is null
+            or nullif(btrim(w.description_ar), '') is null);
+  end loop;
+
+  -- Question versions and options are append-only. Adding the translation of
+  -- the same wording is not a content change, so the guards are paused for
+  -- these statements only.
+  alter table public.question_versions disable trigger question_versions_immutable;
+  alter table public.question_options disable trigger question_options_immutable;
+  for v_week in select value from jsonb_array_elements(v_data -> 'weeks') loop
+    for v_q in select value from jsonb_array_elements(v_week -> 'questions') loop
+      update public.question_versions v set
+        question_text_ar = coalesce(nullif(btrim(v.question_text_ar), ''), v_q ->> 'question_text_ar'),
+        explanation_ar   = coalesce(nullif(btrim(v.explanation_ar), ''), v_q ->> 'explanation_ar')
+        from public.questions q
+       where q.id = v.question_id and q.code = v_q ->> 'code'
+         and private.same_text(v.question_text, v_q ->> 'question_text')
+         and (nullif(btrim(v.question_text_ar), '') is null or nullif(btrim(v.explanation_ar), '') is null);
+      update public.question_options o set option_text_ar = v_q -> 'options_ar' ->> (o.position - 1)
+        from public.question_versions v join public.questions q on q.id = v.question_id
+       where o.question_version_id = v.id and q.code = v_q ->> 'code'
+         and private.same_text(v.question_text, v_q ->> 'question_text')
+         and private.same_text(o.option_text, v_q -> 'options' ->> (o.position - 1))
+         and nullif(btrim(o.option_text_ar), '') is null;
+    end loop;
+  end loop;
+  -- Wording fix from an earlier seed.
+  update public.question_versions v set question_text_ar = 'علامَ يشجّع التعليم من أجل التنمية المستدامة؟'
+    from public.questions q
+   where q.id = v.question_id and q.code = 'Q-0017'
+     and v.question_text_ar = 'إلامَ يشجّع التعليم من أجل التنمية المستدامة؟';
+  alter table public.question_versions enable trigger question_versions_immutable;
+  alter table public.question_options enable trigger question_options_immutable;
+end;
+$fill$;
+`;
+
+writeFileSync(join(root, 'supabase/seed.sql'), `${sql}\n${fill}`);
+writeFileSync(join(root, 'supabase/fill-arabic.sql'), fill);
+console.log('Wrote supabase/seed.sql and supabase/fill-arabic.sql');
