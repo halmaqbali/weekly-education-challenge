@@ -98,16 +98,29 @@ describe('returning participant sign-in', () => {
 });
 
 describe('email verification link', () => {
-  it('verifies the token and redirects to the weekly quiz', async () => {
+  it('does not use the token until the person presses Confirm (email scanners open links first)', async () => {
     authService.verifyEmailToken.mockResolvedValue(undefined);
     renderAt('/auth/confirm?token_hash=abc123&type=email&next=/quiz', <AuthConfirmPage />, '/auth/confirm');
+    const button = await screen.findByRole('button', { name: /confirm and sign in/i });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(authService.verifyEmailToken).not.toHaveBeenCalled();
+    expect(screen.queryByText('Quiz page')).not.toBeInTheDocument();
+    await userEvent.click(button);
     expect(await screen.findByText('Quiz page')).toBeInTheDocument();
     expect(authService.verifyEmailToken).toHaveBeenCalledWith('abc123');
+    expect(authService.verifyEmailToken).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a signup wording for confirmation links', async () => {
+    renderAt('/auth/confirm?token_hash=abc&type=signup', <AuthConfirmPage />, '/auth/confirm');
+    expect(await screen.findByRole('heading', { name: /confirm your email address/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /confirm and start/i })).toBeInTheDocument();
   });
 
   it('handles expired or reused links with a way to get a new one', async () => {
     authService.verifyEmailToken.mockRejectedValue(new AppError('expired', 'otp_expired'));
     renderAt('/auth/confirm?token_hash=old&type=email', <AuthConfirmPage />, '/auth/confirm');
+    await userEvent.click(await screen.findByRole('button', { name: /confirm and sign in/i }));
     expect(await screen.findByRole('heading', { name: /link expired/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /send a new sign-in link/i })).toBeInTheDocument();
   });
@@ -133,6 +146,7 @@ describe('email verification link', () => {
   it('ignores off-site redirect targets', async () => {
     authService.verifyEmailToken.mockResolvedValue(undefined);
     renderAt('/auth/confirm?token_hash=abc&next=//evil.example', <AuthConfirmPage />, '/auth/confirm');
+    await userEvent.click(await screen.findByRole('button', { name: /confirm and sign in/i }));
     expect(await screen.findByText('Quiz page')).toBeInTheDocument();
   });
 });

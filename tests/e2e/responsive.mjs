@@ -118,7 +118,7 @@ const pages = [
   { path: 'register', expect: 'Join the challenge', role: 'heading' },
   { path: 'sign-in', expect: 'Welcome back', role: 'heading' },
   { path: 'privacy', expect: 'Privacy policy', role: 'heading' },
-  { path: 'auth/confirm?token_hash=used&type=email&next=/quiz', expect: 'Link expired', role: 'heading' },
+  { path: 'auth/confirm?token_hash=used&type=email&next=/quiz', expect: 'Confirm sign-in', role: 'heading', check: async (p) => { await p.getByRole('button', { name: 'Confirm and sign in' }).click(); await p.getByRole('heading', { name: 'Link expired' }).waitFor(); } },
   { path: 'quiz', auth: true, expect: 'Question 2 of 5', role: 'text', check: async (p) => { if ((await p.getByRole('radio').count()) !== 4) throw new Error('expected 4 answer options'); } },
   { path: 'dashboard', auth: true, expect: 'Hello, Amal Al Harthy', role: 'heading', check: async (p) => { await p.getByText('Completed quizzes').waitFor(); } },
   { path: 'does-not-exist', expect: 'Page not found', role: 'text' },
@@ -174,6 +174,7 @@ const arabicPages = [
   { path: 'quiz', auth: true, expect: 'السؤال 2 من 5', role: 'text', check: async (p) => { await p.getByText('ما الغاية الرئيسية للهدف 4 من أهداف التنمية المستدامة؟').waitFor(); } },
   { path: 'dashboard', auth: true, expect: 'مرحبًا، Amal Al Harthy', role: 'heading', check: async (p) => { await p.getByText('الخطوات الأولى').waitFor(); } },
   { path: 'privacy', expect: 'سياسة الخصوصية', role: 'heading' },
+  { path: 'auth/confirm?token_hash=abc&type=signup', expect: 'أكّد بريدك الإلكتروني', role: 'heading', check: async (p) => { await p.getByRole('button', { name: 'تأكيد والبدء' }).waitFor(); } },
 ];
 for (const vp of viewports.filter((v) => v.name !== 'tablet')) {
   for (const pg of arabicPages) {
