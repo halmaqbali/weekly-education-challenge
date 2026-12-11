@@ -7,7 +7,7 @@ export function cx(...classes: Array<string | false | null | undefined>): string
   return classes.filter(Boolean).join(' ');
 }
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'teal';
+type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'teal' | 'gold';
 type Size = 'sm' | 'md' | 'lg';
 
 const variants: Record<Variant, string> = {
@@ -16,6 +16,7 @@ const variants: Record<Variant, string> = {
   secondary: 'bg-white text-navy-800 ring-1 ring-navy-100 hover:bg-navy-50',
   ghost: 'text-navy-700 hover:bg-navy-50',
   danger: 'bg-red-600 text-white hover:bg-red-700',
+  gold: 'bg-gold-500 text-navy-900 hover:bg-gold-400 shadow-sm shadow-gold-600/20',
 };
 const sizes: Record<Size, string> = {
   sm: 'px-3 py-1.5 text-sm',
@@ -25,7 +26,7 @@ const sizes: Record<Size, string> = {
 
 export function buttonClass(variant: Variant = 'primary', size: Size = 'md', extra?: string) {
   return cx(
-    'inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-colors duration-150',
+    'inline-flex items-center justify-center gap-2 rounded-md font-semibold transition-colors duration-150',
     'disabled:cursor-not-allowed disabled:opacity-50',
     variants[variant], sizes[size], extra,
   );
@@ -70,7 +71,7 @@ export function LoadingBlock({ label }: { label?: string }) {
 }
 
 export function Card({ className, children, as: As = 'div' }: { className?: string; children: ReactNode; as?: 'div' | 'section' | 'article' }) {
-  return <As className={cx('rounded-2xl bg-white p-5 shadow-sm ring-1 ring-navy-100 sm:p-6', className)}>{children}</As>;
+  return <As className={cx('rounded-lg bg-white p-5 shadow-sm ring-1 ring-navy-100 sm:p-6', className)}>{children}</As>;
 }
 
 type Tone = 'blue' | 'teal' | 'gray' | 'amber' | 'red' | 'green';

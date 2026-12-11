@@ -2,7 +2,7 @@ import { useI18n } from '../../i18n';
 import { cx } from '../ui/primitives';
 
 /** Switches between English and Arabic. Shows the other language's name. */
-export function LanguageSwitch({ className }: { className?: string }) {
+export function LanguageSwitch({ className, tone = 'light' }: { className?: string; tone?: 'light' | 'dark' }) {
   const { lang, setLang } = useI18n();
   const other = lang === 'ar' ? 'en' : 'ar';
   return (
@@ -10,7 +10,12 @@ export function LanguageSwitch({ className }: { className?: string }) {
       type="button"
       onClick={() => setLang(other)}
       lang={other}
-      className={cx('inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-navy-700 ring-1 ring-navy-100 hover:bg-navy-50', className)}
+      className={cx(
+        tone === 'dark'
+          ? 'inline-flex items-center gap-1.5 rounded px-2 py-1 text-xs font-semibold text-white hover:text-gold-400'
+          : 'inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-semibold text-navy-700 ring-1 ring-navy-100 hover:bg-navy-50',
+        className,
+      )}
       aria-label={other === 'ar' ? 'التبديل إلى العربية' : 'Switch to English'}
     >
       <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">

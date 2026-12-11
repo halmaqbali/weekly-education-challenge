@@ -80,18 +80,18 @@ export function HomePage() {
     <>
       <section className="relative overflow-hidden bg-gradient-to-br from-navy-900 via-navy-800 to-brand-700 text-white">
         <div className="pointer-events-none absolute inset-0 opacity-30" aria-hidden="true">
-          <div className="absolute -start-24 top-10 h-72 w-72 animate-float rounded-full bg-teal-400/40 blur-3xl" />
+          <div className="absolute -start-24 top-10 h-72 w-72 animate-float rounded-full bg-gold-400/30 blur-3xl" />
           <div className="absolute bottom-0 end-0 h-80 w-80 rounded-full bg-brand-500/40 blur-3xl" />
         </div>
         <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 py-14 sm:px-6 md:grid-cols-[1.1fr_1fr] md:py-20">
           <div className="animate-fade-up">
-            <span className="inline-flex items-center rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-teal-100 ring-1 ring-white/25">{t('Free · 5 questions · Every week')}</span>
+            <span className="inline-flex items-center rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-gold-400 ring-1 ring-white/25">{t('Free · 5 questions · Every week')}</span>
             <h1 className="mt-4 text-4xl font-extrabold leading-tight sm:text-5xl">{t('Weekly Education Knowledge Challenge')}</h1>
             <p className="mt-4 max-w-xl text-lg text-navy-100">
               {t("Test and grow your knowledge of education, UNESCO's work and sustainable development. Answer five questions each week, see your score, and learn from clear explanations backed by official sources.")}
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <ButtonLink to="/register" size="lg" variant="teal">{t('Join the challenge')}</ButtonLink>
+              <ButtonLink to="/register" size="lg" variant="gold">{t('Join the challenge')}</ButtonLink>
               <ButtonLink to="/sign-in" size="lg" variant="secondary" className="bg-white/10 text-white ring-white/30 hover:bg-white/20">{t('Sign in')}</ButtonLink>
             </div>
           </div>
