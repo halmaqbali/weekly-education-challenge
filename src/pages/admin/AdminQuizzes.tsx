@@ -24,7 +24,7 @@ export function AdminQuizzes() {
             <Card key={q.id} className="p-4 sm:p-5">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2"><span className="text-sm font-bold text-teal-600">Week {q.week_number}</span>{statusBadge(q)}{q.is_sample && <Badge tone="gray">Sample</Badge>}</div>
+                  <div className="flex flex-wrap items-center gap-2"><span className="text-sm font-bold text-teal-600">Week {q.week_number}</span>{statusBadge(q)}{q.status !== 'draft' && (q.results_published_at ? <Badge tone="green">Results published</Badge> : <Badge tone="amber">Results hidden</Badge>)}{q.is_sample && <Badge tone="gray">Sample</Badge>}</div>
                   <p className="mt-1 font-semibold text-navy-900">{q.title}</p>
                   <p className="text-sm text-slate-500">{formatDateTime(q.opens_at)} → {formatDateTime(q.closes_at)}</p>
                   <p className="mt-1 text-xs text-slate-500">{q.question_count}/5 questions · {q.started_count} started · {q.submitted_count} submitted{q.average_score !== null ? ` · avg ${q.average_score}/5` : ''}</p>

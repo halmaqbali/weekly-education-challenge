@@ -107,6 +107,31 @@ describe('quiz interface', () => {
     expect(screen.getByText(/review opens after the quiz closes/i)).toBeInTheDocument();
   });
 
+  it('tells the participant results are pending when the score is not published yet', async () => {
+    quizService.getAttempt.mockResolvedValue({ ...inProgress, quiz: { ...quiz, phase: 'closed' }, results_published: false, questions: [], attempt: { ...inProgress.attempt!, status: 'submitted', submitted_at: new Date().toISOString() } });
+    renderQuiz();
+    expect(await screen.findByTestId('results-pending')).toBeInTheDocument();
+    expect(screen.queryByTestId('score')).not.toBeInTheDocument();
+    expect(screen.getByText(/results not published yet/i)).toBeInTheDocument();
+  });
+
+  it('hides the score straight after submitting when results are not published', async () => {
+    quizService.getAttempt.mockResolvedValue(inProgress);
+    quizService.submitAttempt.mockResolvedValue({ attempt_id: 'att-1', participant_name: 'Hussein', quiz_title: quiz.title, score: null, max_score: 5, percentage: null, results_published: false, status: 'submitted', new_achievements: [] });
+    renderQuiz();
+    await screen.findByText('Question 1 of 5');
+    for (let n = 1; n <= 5; n++) {
+      await userEvent.click(screen.getByText(`Answer ${n}-1`));
+      if (n < 5) await userEvent.click(screen.getByRole('button', { name: /^next/i }));
+    }
+    await userEvent.click(screen.getByRole('button', { name: /review answers/i }));
+    await userEvent.click(screen.getByRole('button', { name: /submit quiz/i }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /yes, submit/i }));
+    expect(await screen.findByTestId('results-pending')).toBeInTheDocument();
+    expect(screen.queryByTestId('score')).not.toBeInTheDocument();
+    expect(screen.getByText(/when the results are published/i)).toBeInTheDocument();
+  });
+
   it('shows answers, explanations and references after the quiz closes', async () => {
     const reviewed = inProgress.questions.map((q) => ({ ...q, selected_option_id: q.options[1]!.id, correct_option_id: q.options[1]!.id, is_correct: true, explanation: `Because ${q.number}.`, reference_url: 'https://www.unesco.org/en/faq' }));
     quizService.getAttempt.mockResolvedValue({ ...inProgress, quiz: { ...quiz, phase: 'closed' }, review_available: true, questions: reviewed, attempt: { ...inProgress.attempt!, status: 'submitted', score: 5, percentage: 100 } });

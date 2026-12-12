@@ -21,7 +21,7 @@ export function DashboardPage() {
 
   const { profile, stats, history, achievements } = dash.data;
   const current = overview.data ? pickFeaturedQuiz(overview.data.quizzes) : undefined;
-  const chartData = [...history].filter((h) => h.status === 'submitted').sort((a, b) => a.week_number - b.week_number)
+  const chartData = [...history].filter((h) => h.status === 'submitted' && h.score !== null).sort((a, b) => a.week_number - b.week_number)
     .map((h) => ({ label: t('W{n}', { n: h.week_number }), value: h.score ?? 0 }));
   const earned = achievements.filter((a) => a.earned_at).length;
 
@@ -93,12 +93,12 @@ export function DashboardPage() {
                   <tr key={h.quiz_id}>
                     <td className="py-3 pe-3 font-semibold text-navy-900">{h.week_number}</td>
                     <td className="py-3 pe-3">{pick(h.topic, h.topic_ar)}</td>
-                    <td className="py-3 pe-3">{h.status === 'submitted' ? <Badge tone={h.score === 5 ? 'teal' : 'blue'}><span dir="ltr">{h.score}/{h.max_score}</span></Badge> : <Badge tone="amber">{t('In progress')}</Badge>}</td>
+                    <td className="py-3 pe-3">{h.status === 'submitted' && h.score === null ? <Badge tone="gray">{t('Results pending')}</Badge> : h.status === 'submitted' ? <Badge tone={h.score === 5 ? 'teal' : 'blue'}><span dir="ltr">{h.score}/{h.max_score}</span></Badge> : <Badge tone="amber">{t('In progress')}</Badge>}</td>
                     <td className="py-3 pe-3 text-slate-600">{h.submitted_at ? formatDate(h.submitted_at) : '—'}</td>
                     <td className="py-3">
                       {h.review_available ? <Link to={`/quiz/${h.quiz_id}`} className="inline-block py-2 font-semibold text-brand-700 underline">{t('Review answers')}</Link>
                         : h.status === 'in_progress' && h.phase === 'open' ? <Link to="/quiz" className="inline-block py-2 font-semibold text-brand-700 underline">{t('Resume')}</Link>
-                        : <span className="text-xs text-slate-500">{t('After closing')}</span>}
+                        : <span className="text-xs text-slate-500">{h.phase === 'closed' && h.status === 'submitted' ? t('After results are published') : t('After closing')}</span>}
                     </td>
                   </tr>
                 ))}

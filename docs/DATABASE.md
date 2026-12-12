@@ -13,7 +13,7 @@ All objects are created by `supabase/migrations/`. Every table has Row Level Sec
 | `question_versions` | Immutable wording, explanation, reference URL per version | unique (`question_id`, `version`); update blocked by trigger |
 | `question_options` | Four options per version | unique (`question_version_id`, `position`), position 1–4 |
 | `question_answer_keys` | Correct option per version | composite FK guarantees the option belongs to the same version; admin-only |
-| `weekly_quizzes` | Week number, title, topic, open/close times, status | unique `week_number`, `closes_at > opens_at` |
+| `weekly_quizzes` | Week number, title, topic, open/close times, status, `results_published_at` (null = results hidden from participants) | unique `week_number`, `closes_at > opens_at` |
 | `weekly_quiz_questions` | The five question versions in a quiz | unique (`quiz_id`, `position`) with position 1–5, unique (`quiz_id`, `question_id`) |
 | `quiz_attempts` | One per participant per quiz: randomised order, status, score | **unique (`quiz_id`, `user_id`)**, consistency check on status/score |
 | `participant_answers` | Selected option per question and correctness after grading | unique (`attempt_id`, `quiz_question_id`) |

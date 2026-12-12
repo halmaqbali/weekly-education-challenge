@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useAsync } from '../../hooks/useAsync';
 import {
   autoSelectQuestions, closeQuiz, deleteQuiz, getQuiz, listCategories, listQuestions, listQuizzes,
-  publishQuiz, saveQuiz, setQuizQuestions, unpublishQuiz,
+  publishQuiz, publishResults, saveQuiz, setQuizQuestions, unpublishQuiz, unpublishResults,
 } from '../../services/admin';
 import { fromMuscatInput, toMuscatInput, formatDateTime } from '../../lib/time';
 import { toAppError } from '../../lib/errors';
@@ -229,11 +229,38 @@ export function QuizEditor() {
         </>} />
       {error && <div className="mb-4"><Alert tone="red">{error}</Alert></div>}
       {quiz && quiz.status === 'draft' && quiz.questions.length !== 5 && <div className="mb-4"><Alert tone="amber">Select exactly five questions before publishing.</Alert></div>}
+      {quiz && quiz.status !== 'draft' && <ResultsPanel quiz={quiz} busy={busy} onPublish={() => act(publishResults)} onHide={() => act(unpublishResults)} />}
       <div className="space-y-6">
         <QuizDetailsForm key={quiz?.id ?? 'new'} quiz={quiz} nextWeek={nextWeek} onSaved={(q) => { setQuiz(q); if (!id) navigate(`/admin/quizzes/${q.id}`, { replace: true }); }} />
         {quiz && <QuestionSelector quiz={quiz} onChange={setQuiz} />}
         {quiz && <p className="text-sm text-slate-500">{quiz.started_count} started · {quiz.submitted_count} submitted{quiz.average_score !== null ? ` · average ${quiz.average_score}/5` : ''}</p>}
       </div>
     </>
+  );
+}
+
+/** Participants see scores, correct answers and explanations only after this is published. */
+function ResultsPanel({ quiz, busy, onPublish, onHide }: { quiz: AdminQuiz; busy: boolean; onPublish: () => void; onHide: () => void }) {
+  const published = !!quiz.results_published_at;
+  const closed = quiz.phase === 'closed';
+  return (
+    <Card className="mb-6 flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5" data-testid="results-panel">
+      <div>
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="font-semibold text-navy-900">Results</h2>
+          {published ? <Badge tone="green">Published</Badge> : <Badge tone="amber">Hidden</Badge>}
+        </div>
+        <p className="mt-1 text-sm text-slate-600">
+          {published
+            ? `Participants can see their scores, the correct answers and explanations (published ${formatDateTime(quiz.results_published_at!)}).`
+            : closed
+              ? 'Participants cannot see their scores or the correct answers yet. Publish when you are ready.'
+              : 'Scores and correct answers stay hidden. You can publish them after the quiz closes.'}
+        </p>
+      </div>
+      {published
+        ? <Button size="sm" variant="secondary" loading={busy} onClick={onHide}>Hide results</Button>
+        : <Button size="sm" variant="teal" loading={busy} onClick={onPublish} disabled={!closed}>Publish results</Button>}
+    </Card>
   );
 }
