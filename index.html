@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="ar" dir="rtl">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -17,7 +17,7 @@
         try {
           var q = new URLSearchParams(location.search).get('lang');
           var l = q === 'ar' || q === 'en' ? q : localStorage.getItem('wekc.lang');
-          if (l !== 'ar' && l !== 'en') l = /^ar\b/i.test(navigator.language || '') ? 'ar' : 'en';
+          if (l !== 'ar' && l !== 'en') l = 'ar'; // Arabic by default
           document.documentElement.lang = l;
           document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
         } catch (e) {}

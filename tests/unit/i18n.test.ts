@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error: plain ESM build script without type declarations
 import { collectStrings } from '../../scripts/i18n-strings.mjs';
 import { AR } from '../../src/i18n/ar';
@@ -7,6 +7,34 @@ import { formatDateTime } from '../../src/lib/time';
 import { toAppError } from '../../src/lib/errors';
 
 afterEach(() => setLang('en'));
+
+describe('default language', () => {
+  async function freshLang(saved: string | null, search = '') {
+    if (saved === null) localStorage.removeItem('wekc.lang');
+    else localStorage.setItem('wekc.lang', saved);
+    window.history.replaceState(null, '', `/${search}`);
+    vi.resetModules();
+    const mod = await import('../../src/i18n');
+    window.history.replaceState(null, '', '/');
+    return mod;
+  }
+
+  it('opens in Arabic, right-to-left, for a first-time visitor', async () => {
+    const { getLang, DEFAULT_LANG } = await freshLang(null);
+    expect(DEFAULT_LANG).toBe('ar');
+    expect(getLang()).toBe('ar');
+    expect(document.documentElement.dir).toBe('rtl');
+    expect(document.documentElement.lang).toBe('ar');
+  });
+
+  it('remembers a visitor who chose English', async () => {
+    expect((await freshLang('en')).getLang()).toBe('en');
+  });
+
+  it('follows ?lang=en in the link', async () => {
+    expect((await freshLang(null, '?lang=en')).getLang()).toBe('en');
+  });
+});
 
 describe('Arabic translation', () => {
   it('has an Arabic entry for every participant-facing string', () => {

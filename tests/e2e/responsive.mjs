@@ -134,6 +134,7 @@ for (const vp of viewports) {
   for (const pg of pages) {
     const label = `${vp.name} /${pg.path}`;
     const context = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, isMobile: vp.isMobile, hasTouch: vp.hasTouch, deviceScaleFactor: shots ? 2 : 1 });
+    await context.addInitScript(() => localStorage.setItem('wekc.lang', 'en'));
     if (pg.auth) await context.addInitScript((s) => localStorage.setItem('sb-mock-auth-token', s), JSON.stringify(session));
     const page = await context.newPage();
     const errors = [];
@@ -168,6 +169,7 @@ for (const vp of viewports) {
 }
 
 // Arabic, right-to-left: key pages on a phone and a desktop.
+// No saved choice here, so these also check that Arabic is the default.
 const arabicPages = [
   { path: '', expect: 'تحدي المعرفة التربوية الأسبوعي', role: 'heading', check: async (p) => { await p.getByText('الهدف 4 من أهداف التنمية المستدامة').first().waitFor(); } },
   { path: 'register', expect: 'انضم إلى التحدي', role: 'heading' },
@@ -180,7 +182,6 @@ for (const vp of viewports.filter((v) => v.name !== 'tablet')) {
   for (const pg of arabicPages) {
     const label = `${vp.name} /${pg.path} (Arabic)`;
     const context = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, isMobile: vp.isMobile, hasTouch: vp.hasTouch, deviceScaleFactor: shots ? 2 : 1 });
-    await context.addInitScript(() => localStorage.setItem('wekc.lang', 'ar'));
     if (pg.auth) await context.addInitScript((s) => localStorage.setItem('sb-mock-auth-token', s), JSON.stringify(session));
     const page = await context.newPage();
     const errors = [];
@@ -209,18 +210,22 @@ for (const vp of viewports.filter((v) => v.name !== 'tablet')) {
   }
 }
 
-// The language switch changes the page without reloading.
+// First visit opens in Arabic; the switch changes the page without reloading and is remembered.
 {
   const context = await browser.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
   const page = await context.newPage();
   await mockSupabase(page);
   try {
     await page.goto(`${ORIGIN}${BASE}`, { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: 'التبديل إلى العربية' }).tap();
     await page.getByRole('heading', { name: 'تحدي المعرفة التربوية الأسبوعي' }).waitFor({ timeout: 5000 });
-    if ((await page.evaluate(() => document.documentElement.dir)) !== 'rtl') throw new Error('direction did not switch');
+    if ((await page.evaluate(() => document.documentElement.dir)) !== 'rtl') throw new Error('first visit is not right-to-left');
     await page.getByRole('button', { name: 'Switch to English' }).tap();
     await page.getByRole('heading', { name: 'Weekly Education Knowledge Challenge' }).waitFor({ timeout: 5000 });
+    if ((await page.evaluate(() => document.documentElement.dir)) !== 'ltr') throw new Error('direction did not switch');
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.getByRole('heading', { name: 'Weekly Education Knowledge Challenge' }).waitFor({ timeout: 5000 });
+    await page.getByRole('button', { name: 'التبديل إلى العربية' }).tap();
+    await page.getByRole('heading', { name: 'تحدي المعرفة التربوية الأسبوعي' }).waitFor({ timeout: 5000 });
     passed++;
     console.log('✓ phone: language switch');
   } catch (err) {
@@ -233,6 +238,7 @@ for (const vp of viewports.filter((v) => v.name !== 'tablet')) {
 // Answer selection works by touch on a phone.
 {
   const context = await browser.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+  await context.addInitScript(() => localStorage.setItem('wekc.lang', 'en'));
   await context.addInitScript((s) => localStorage.setItem('sb-mock-auth-token', s), JSON.stringify(session));
   const page = await context.newPage();
   await mockSupabase(page);

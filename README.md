@@ -17,7 +17,7 @@ A public weekly quiz platform about UNESCO, education and sustainable developmen
 ## Features
 
 **Participants**
-- English and Arabic: a language switch in the header, full right-to-left layout in Arabic, and questions, answers and explanations shown in the chosen language (English is used where a question has no Arabic version yet). The choice is remembered on the device; `?lang=ar` opens the site in Arabic.
+- English and Arabic: a language switch in the header, full right-to-left layout in Arabic, and questions, answers and explanations shown in the chosen language (English is used where a question has no Arabic version yet). The site opens in Arabic for first-time visitors; a visitor who switches to English keeps that choice on the device, and `?lang=en` opens the site in English.
 - Homepage with this week's topic, week number, live countdown (synced to the server clock), previous and upcoming topics, objectives and sign-in.
 - Registration (full name, email, privacy consent, optional notification consent), verification email, resend with cooldown, expired-link handling, magic-link sign-in for returning participants.
 - Distraction-free quiz: participant name, title, question number, progress bar, Previous / Next, Review Answers, Submit with confirmation. Answers save on every click; participants can leave and resume until closing time.
