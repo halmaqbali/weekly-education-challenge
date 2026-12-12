@@ -12,6 +12,7 @@ import { AR } from './ar';
 export type Lang = 'en' | 'ar';
 export const LANGS: Lang[] = ['en', 'ar'];
 const STORAGE_KEY = 'wekc.lang';
+export const DEFAULT_LANG: Lang = 'ar';
 
 function initialLang(): Lang {
   try {
@@ -22,10 +23,11 @@ function initialLang(): Lang {
   } catch {
     // Storage can be unavailable (private mode); fall through.
   }
-  return typeof navigator !== 'undefined' && /^ar\b/i.test(navigator.language ?? '') ? 'ar' : 'en';
+  // Arabic is the default for first-time visitors; English only when chosen.
+  return DEFAULT_LANG;
 }
 
-let current: Lang = typeof window === 'undefined' ? 'en' : initialLang();
+let current: Lang = typeof window === 'undefined' ? DEFAULT_LANG : initialLang();
 const listeners = new Set<() => void>();
 
 function applyToDocument(lang: Lang) {
@@ -77,7 +79,7 @@ export function locale(lang: Lang = current): string {
 }
 
 export function useI18n() {
-  const lang = useSyncExternalStore(subscribe, getLang, () => 'en' as Lang);
+  const lang = useSyncExternalStore(subscribe, getLang, () => DEFAULT_LANG);
   return {
     lang,
     dir: lang === 'ar' ? ('rtl' as const) : ('ltr' as const),
