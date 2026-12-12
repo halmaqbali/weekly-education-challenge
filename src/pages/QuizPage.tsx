@@ -139,7 +139,9 @@ export function QuizPage() {
         <ResultSummary name={result.participant_name} quizTitle={pick(result.quiz_title, result.quiz_title_ar)} score={result.score}
           maxScore={result.max_score} newAchievements={result.new_achievements} />
         <Alert tone="blue" title={t('Correct answers and explanations')}>
-          {t('To keep the challenge fair, answers are revealed after the quiz closes on {date}.', { date: formatDateTime(quiz.closes_at) })}
+          {result.score === null
+            ? t('Your score, the correct answers and explanations will be shared when the results are published.')
+            : t('To keep the challenge fair, answers are revealed after the quiz closes on {date}.', { date: formatDateTime(quiz.closes_at) })}
         </Alert>
         <div className="flex flex-wrap justify-center gap-3">
           <ButtonLink to="/dashboard">{t('Go to my dashboard')}</ButtonLink>
@@ -153,12 +155,16 @@ export function QuizPage() {
   if (attempt?.status === 'submitted') {
     return (
       <Container className="max-w-3xl space-y-6">
-        <ResultSummary name={name} quizTitle={pick(quiz.title, quiz.title_ar)} score={attempt.score ?? 0} maxScore={attempt.max_score} submittedAt={attempt.submitted_at} />
+        <ResultSummary name={name} quizTitle={pick(quiz.title, quiz.title_ar)} score={attempt.score ?? null} maxScore={attempt.max_score} submittedAt={attempt.submitted_at} />
         {payload.review_available ? (
           <>
             <h2 className="text-xl font-bold text-navy-900">{t('Review your answers')}</h2>
             <QuizReview questions={questions} />
           </>
+        ) : quiz.phase === 'closed' && !payload.results_published ? (
+          <Alert tone="blue" title={t('Results not published yet')}>
+            {t('The quiz has closed. Your score, the correct answers and explanations will appear here once the results are published.')}
+          </Alert>
         ) : (
           <Alert tone="blue" title={t('Review opens after the quiz closes')}>
             {t("You'll be able to see the correct answers, explanations and official references after {date}.", { date: formatDateTime(quiz.closes_at) })}

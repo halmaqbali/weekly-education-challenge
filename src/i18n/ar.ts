@@ -32,7 +32,7 @@ export const AR: Record<string, string> = {
 
   // Home
   "Free · 5 questions · Every week": "مجاني · 5 أسئلة · كل أسبوع",
-  "Test and grow your knowledge of education, UNESCO's work and sustainable development. Answer five questions each week, see your score, and learn from clear explanations backed by official sources.": "اختبر معرفتك بالتعليم وعمل اليونسكو والتنمية المستدامة ونمِّها. أجب عن خمسة أسئلة كل أسبوع، واطّلع على درجتك، وتعلّم من شروح واضحة مدعومة بمصادر رسمية.",
+  "Test and grow your knowledge of education, UNESCO's work and sustainable development. Answer five questions each week, see your score when results are published, and learn from clear explanations backed by official sources.": "اختبر معرفتك بالتعليم وعمل اليونسكو والتنمية المستدامة ونمِّها. أجب عن خمسة أسئلة كل أسبوع، واطّلع على درجتك عند إعلان النتائج، وتعلّم من شروح واضحة مدعومة بمصادر رسمية.",
   "Join the challenge": "انضم إلى التحدي",
   "Could not load this week's quiz": "تعذّر تحميل اختبار هذا الأسبوع",
   "The first challenge is coming soon.": "التحدي الأول قادم قريبًا.",
@@ -70,7 +70,7 @@ export const AR: Record<string, string> = {
   "Enter your name and email. No password needed.": "أدخل اسمك وبريدك الإلكتروني، دون الحاجة إلى كلمة مرور.",
   "Click the secure link we email you.": "اضغط على الرابط الآمن الذي نرسله إلى بريدك.",
   "Five multiple-choice questions. Save and resume any time before closing.": "خمسة أسئلة اختيار من متعدد، يُحفظ تقدّمك ويمكنك المتابعة في أي وقت قبل الإغلاق.",
-  "Get your score right away, and full explanations once the week closes.": "احصل على درجتك فورًا، وعلى الشروح الكاملة بعد انتهاء الأسبوع.",
+  "See your score and full explanations once the results are published.": "اطّلع على درجتك والشروح الكاملة بعد إعلان النتائج.",
   "Previous quiz topics": "موضوعات الاختبارات السابقة",
   "Past topics will appear here after each week closes.": "ستظهر الموضوعات السابقة هنا بعد انتهاء كل أسبوع.",
   "Coming up": "القادم",
@@ -228,6 +228,13 @@ export const AR: Record<string, string> = {
   "Review answers": "مراجعة الإجابات",
   "Resume": "متابعة",
   "After closing": "بعد الإغلاق",
+  "After results are published": "بعد إعلان النتائج",
+  "Results pending": "النتيجة لم تُعلن بعد",
+  "Results not published yet": "لم تُعلن النتائج بعد",
+  "The quiz has closed. Your score, the correct answers and explanations will appear here once the results are published.": "أُغلق الاختبار. ستظهر هنا درجتك والإجابات الصحيحة والشروح بعد إعلان النتائج.",
+  "Your score, the correct answers and explanations will be shared when the results are published.": "ستُعرض درجتك والإجابات الصحيحة والشروح عند إعلان النتائج.",
+  "Your answers have been received": "تم استلام إجاباتك",
+  "Your score will appear here once the results are published.": "ستظهر درجتك هنا بعد إعلان النتائج.",
 
   // Account
   "Your details": "بياناتك",

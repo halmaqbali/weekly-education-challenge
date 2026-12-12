@@ -9,6 +9,20 @@ async function startWeek1(db: Db, uid: string) {
   return { quiz, key, payload, attemptId: payload.attempt!.id };
 }
 
+/** The score stored in the database, read as superuser. */
+async function storedScore(db: Db, attemptId: string) {
+  await db.as({ kind: 'superuser' });
+  return db.one<number>('select score from public.quiz_attempts where id = $1', [attemptId]);
+}
+
+/** Closes the quiz and publishes its results as a new administrator. */
+async function closeAndPublish(db: Db, quiz: string) {
+  const admin = await db.createUser({ admin: true });
+  await db.query(`update public.weekly_quizzes set status = 'closed', closed_at = now() where id = $1`, [quiz]);
+  await db.as({ kind: 'user', id: admin });
+  await db.query('select public.admin_publish_results($1)', [quiz]);
+}
+
 describe('quiz submission and scoring', () => {
   it('serves five questions with four options each and no answer data while open', () =>
     withDb(async (db) => {
@@ -47,27 +61,39 @@ describe('quiz submission and scoring', () => {
         const correct = key[q.quiz_question_id];
         answers[q.quiz_question_id] = i < 3 ? correct : q.options.find((o) => o.id !== correct)!.id;
       });
-      const result = await db.one<{ score: number; max_score: number; percentage: number; status: string }>(
+      const result = await db.one<{ score: number | null; max_score: number; percentage: number | null; status: string }>(
         'select public.submit_attempt($1, $2::jsonb)',
         [attemptId, JSON.stringify(answers)],
       );
-      expect(result).toMatchObject({ score: 3, max_score: 5, percentage: 60, status: 'submitted' });
+      // Graded and stored now, but not shown until results are published.
+      expect(result).toMatchObject({ score: null, max_score: 5, percentage: null, status: 'submitted', results_published: false });
+      expect(await storedScore(db, attemptId)).toBe(3);
     }));
 
-  it('awards achievements for a perfect first submission', () =>
+  it('awards score badges for a perfect submission only once results are published', () =>
     withDb(async (db) => {
       const uid = await db.createUser();
-      const { key, attemptId } = await startWeek1(db, uid);
-      const result = await db.one<{ score: number; new_achievements: Array<{ code: string }> }>(
+      const { quiz, key, attemptId } = await startWeek1(db, uid);
+      const result = await db.one<{ score: number | null; new_achievements: Array<{ code: string }> }>(
         'select public.submit_attempt($1, $2::jsonb)',
         [attemptId, JSON.stringify(key)],
       );
-      expect(result.score).toBe(5);
-      expect(result.new_achievements.map((a) => a.code).sort()).toEqual(['first_steps', 'perfect_score']);
-      const dash = await db.one<{ stats: { total_points: number; completed: number; current_streak: number } }>(
-        'select public.get_my_dashboard()',
-      );
-      expect(dash.stats).toMatchObject({ total_points: 5, completed: 1, current_streak: 1 });
+      expect(result.score).toBeNull();
+      expect(result.new_achievements.map((a) => a.code)).toEqual(['first_steps']);
+      type Dash = { stats: { total_points: number; completed: number; current_streak: number; average_score: number };
+        history: Array<{ score: number | null; results_published: boolean }>;
+        achievements: Array<{ code: string; earned_at: string | null }> };
+      const before = await db.one<Dash>('select public.get_my_dashboard()');
+      expect(before.stats).toMatchObject({ total_points: 0, completed: 1, current_streak: 1, average_score: 0 });
+      expect(before.history[0]).toMatchObject({ score: null, results_published: false });
+      expect(before.achievements.find((a) => a.code === 'perfect_score')!.earned_at).toBeNull();
+
+      await closeAndPublish(db, quiz);
+      await db.as({ kind: 'user', id: uid });
+      const after = await db.one<Dash>('select public.get_my_dashboard()');
+      expect(after.stats).toMatchObject({ total_points: 5, completed: 1, average_score: 5 });
+      expect(after.history[0]).toMatchObject({ score: 5, results_published: true });
+      expect(after.achievements.find((a) => a.code === 'perfect_score')!.earned_at).toBeTruthy();
     }));
 
   it('scores unanswered questions as incorrect', () =>
@@ -75,11 +101,8 @@ describe('quiz submission and scoring', () => {
       const uid = await db.createUser();
       const { key, payload, attemptId } = await startWeek1(db, uid);
       const first = payload.questions[0].quiz_question_id;
-      const result = await db.one<{ score: number }>('select public.submit_attempt($1, $2::jsonb)', [
-        attemptId,
-        JSON.stringify({ [first]: key[first] }),
-      ]);
-      expect(result.score).toBe(1);
+      await db.query('select public.submit_attempt($1, $2::jsonb)', [attemptId, JSON.stringify({ [first]: key[first] })]);
+      expect(await storedScore(db, attemptId)).toBe(1);
     }));
 
   it('rejects an option that belongs to a different question', () =>
@@ -135,7 +158,7 @@ describe('protection of correct answers', () => {
       expect(await db.error('select public.start_attempt(gen_random_uuid())')).toMatch(/permission denied/);
     }));
 
-  it('withholds correctness after submission until the quiz closes, then reveals the review', () =>
+  it('withholds score and correctness until the quiz closes and results are published', () =>
     withDb(async (db) => {
       const uid = await db.createUser();
       const { quiz, key, attemptId } = await startWeek1(db, uid);
@@ -146,11 +169,29 @@ describe('protection of correct answers', () => {
       expect(whileOpen.questions).toHaveLength(0);
       expect(await db.query('select * from public.participant_answers')).toHaveLength(0);
 
+      expect(whileOpen.attempt!.score).toBeNull();
+      expect(whileOpen.attempt!.percentage).toBeNull();
+      // Reading the attempt row directly does not reveal the score either.
+      expect(await db.query('select score from public.quiz_attempts')).toHaveLength(0);
+
       await db.as({ kind: 'superuser' });
       await db.query(`update public.weekly_quizzes set status = 'closed', closed_at = now() where id = $1`, [quiz]);
       await db.as({ kind: 'user', id: uid });
+      const closedHidden = await db.one<AttemptPayload & { results_published: boolean }>('select public.get_attempt($1)', [quiz]);
+      expect(closedHidden.results_published).toBe(false);
+      expect(closedHidden.review_available).toBe(false);
+      expect(closedHidden.attempt!.score).toBeNull();
+      expect(closedHidden.questions).toHaveLength(0);
+      const exported = await db.one<{ attempts: Array<{ score: number | null }> }>('select public.export_my_data()');
+      expect(exported.attempts[0].score).toBeNull();
+
+      await closeAndPublish(db, quiz);
+      await db.as({ kind: 'user', id: uid });
       const review = await db.one<AttemptPayload>('select public.get_attempt($1)', [quiz]);
       expect(review.review_available).toBe(true);
+      expect(review.attempt!.score).toBe(5);
+      expect(review.attempt!.percentage).toBe(100);
+      expect(await db.query('select score from public.quiz_attempts')).toEqual([{ score: 5 }]);
       expect(review.quiz.title_ar).toBe('الأسبوع 1: مدخل إلى اليونسكو');
       expect(review.questions).toHaveLength(5);
       for (const q of review.questions) {
@@ -162,6 +203,43 @@ describe('protection of correct answers', () => {
         expect(q.options.every((o) => /[\u0600-\u06FF\d]/.test(o.text_ar ?? ''))).toBe(true);
         expect(q.reference_url).toMatch(/^https:\/\/(www\.unesco\.org|sdgs\.un\.org|www\.un\.org|lifelonglearning-toolkit\.uil\.unesco\.org)\//);
       }
+    }));
+});
+
+describe('publishing results', () => {
+  it('only administrators can publish, only after closing, and can hide results again', () =>
+    withDb(async (db) => {
+      const uid = await db.createUser();
+      const admin = await db.createUser({ admin: true });
+      const { quiz, key, attemptId } = await startWeek1(db, uid);
+      await db.query('select public.submit_attempt($1, $2::jsonb)', [attemptId, JSON.stringify(key)]);
+
+      expect(await db.error('select public.admin_publish_results($1)', [quiz])).toMatch(/Administrator privileges required/);
+      await db.as({ kind: 'anon' });
+      expect(await db.error('select public.admin_publish_results($1)', [quiz])).toMatch(/permission denied/);
+
+      await db.as({ kind: 'user', id: admin });
+      expect(await db.error('select public.admin_publish_results($1)', [quiz])).toMatch(/only after the quiz has closed/);
+
+      await db.as({ kind: 'superuser' });
+      await db.query(`update public.weekly_quizzes set status = 'closed', closed_at = now() where id = $1`, [quiz]);
+      await db.as({ kind: 'user', id: admin });
+      const published = await db.one<{ results_published_at: string | null; results_published: boolean }>(
+        'select public.admin_publish_results($1)', [quiz]);
+      expect(published.results_published_at).toBeTruthy();
+      expect(published.results_published).toBe(true);
+
+      await db.as({ kind: 'anon' });
+      const overview = await db.one<{ quizzes: Array<{ id: string; results_published: boolean }> }>('select public.get_quiz_overview()');
+      expect(overview.quizzes.find((q) => q.id === quiz)!.results_published).toBe(true);
+
+      await db.as({ kind: 'user', id: admin });
+      const hidden = await db.one<{ results_published_at: string | null }>('select public.admin_unpublish_results($1)', [quiz]);
+      expect(hidden.results_published_at).toBeNull();
+      await db.as({ kind: 'user', id: uid });
+      const again = await db.one<AttemptPayload>('select public.get_attempt($1)', [quiz]);
+      expect(again.attempt!.score).toBeNull();
+      expect(again.review_available).toBe(false);
     }));
 });
 

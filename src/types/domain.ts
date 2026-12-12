@@ -19,6 +19,7 @@ export interface QuizSummary {
   opens_at: string;
   closes_at: string;
   phase: QuizPhase;
+  results_published?: boolean;
   question_count: number;
   my_attempt_status?: AttemptStatus | null;
 }
@@ -64,6 +65,7 @@ export interface AttemptPayload {
   participant_name: string;
   quiz: QuizSummary;
   attempt: AttemptInfo | null;
+  results_published?: boolean;
   review_available: boolean;
   questions: AttemptQuestion[];
 }
@@ -73,9 +75,11 @@ export interface SubmissionResult {
   participant_name: string;
   quiz_title: string;
   quiz_title_ar?: string | null;
-  score: number;
+  /** null until the administrator publishes the results. */
+  score: number | null;
   max_score: number;
-  percentage: number;
+  percentage: number | null;
+  results_published?: boolean;
   status: AttemptStatus;
   new_achievements: Array<{ code: string; name: string }>;
 }
@@ -102,6 +106,7 @@ export interface HistoryEntry {
   max_score: number;
   submitted_at: string | null;
   phase: QuizPhase;
+  results_published?: boolean;
   review_available: boolean;
 }
 
@@ -195,6 +200,7 @@ export interface AdminQuiz extends QuizSummary {
   is_sample: boolean;
   published_at: string | null;
   closed_at: string | null;
+  results_published_at: string | null;
   created_at: string;
   started_count: number;
   submitted_count: number;

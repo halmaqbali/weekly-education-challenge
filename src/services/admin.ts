@@ -58,6 +58,8 @@ export const autoSelectQuestions = (
 export const publishQuiz = (id: string) => rpc<AdminQuiz>('admin_publish_quiz', { p_quiz_id: id });
 export const closeQuiz = (id: string) => rpc<AdminQuiz>('admin_close_quiz', { p_quiz_id: id });
 export const unpublishQuiz = (id: string) => rpc<AdminQuiz>('admin_unpublish_quiz', { p_quiz_id: id });
+export const publishResults = (id: string) => rpc<AdminQuiz>('admin_publish_results', { p_quiz_id: id });
+export const unpublishResults = (id: string) => rpc<AdminQuiz>('admin_unpublish_results', { p_quiz_id: id });
 export const deleteQuiz = (id: string) => rpc<void>('admin_delete_quiz', { p_quiz_id: id });
 
 export const getOverview = () => rpc<AdminOverview>('admin_get_overview');

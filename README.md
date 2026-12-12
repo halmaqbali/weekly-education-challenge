@@ -1,6 +1,6 @@
 # Weekly Education Knowledge Challenge
 
-A public weekly quiz platform about UNESCO, education and sustainable development, in English and Arabic. Participants register with their name and email (no password), confirm through a secure link, and answer five multiple-choice questions every week. They get their score straight away and full explanations, with official UNESCO and UN references, once the week closes.
+A public weekly quiz platform about UNESCO, education and sustainable development, in English and Arabic. Participants register with their name and email (no password), confirm through a secure link, and answer five multiple-choice questions every week. They see their score and full explanations, with official UNESCO and UN references, once the week closes and the administrator publishes the results.
 
 > This is an independent educational initiative. It does not use the UNESCO logo and does not claim affiliation with UNESCO or the United Nations.
 
@@ -23,7 +23,7 @@ A public weekly quiz platform about UNESCO, education and sustainable developmen
 - Distraction-free quiz: participant name, title, question number, progress bar, Previous / Next, Review Answers, Submit with confirmation. Answers save on every click; participants can leave and resume until closing time.
 - Same five questions for everyone each week; question and answer order is randomised per participant and fixed for their attempt.
 - Server-side grading, one final submission per participant per quiz (enforced by a unique constraint), score out of 5, percentage, motivational message.
-- Review of selected answers, correct answers, explanations and references only after the quiz closes.
+- Scores, review of selected answers, correct answers, explanations, references and score-based badges stay hidden until the quiz closes **and** an administrator publishes its results (Admin > Quizzes > Manage > Publish results). Results can be hidden again.
 - Dashboard: current challenge, completed quizzes, scores, total points, average, weeks participated, current and best streak, achievement badges, score chart.
 - Account page: edit name, change notification consent, download all personal data (JSON), permanently delete the account.
 
@@ -31,7 +31,7 @@ A public weekly quiz platform about UNESCO, education and sustainable developmen
 - Overview: registered and verified participants, weekly participants, submissions, average score, completion rate, participation and registration trends.
 - Arabic versions of questions, answer options, explanations and quiz titles are optional fields in the editors and optional `_ar` columns in CSV/JSON import and export. Changing a translation creates a new question version, like any content edit. The admin area itself is in English.
 - Question bank independent of quizzes: create, edit (creates a new version), archive or restore, search and filter by category, topic, difficulty and status, preview, usage history, version history, CSV or JSON import (all-or-nothing with row-level errors), CSV or JSON export.
-- Weekly quizzes: create and schedule in Asia/Muscat time, choose five questions manually or automatically (by topic, category, difficulty, avoiding questions used in recent weeks, least-used first), preview with answers, publish, return to draft, close early, delete drafts. Overlapping schedules are rejected.
+- Weekly quizzes: create and schedule in Asia/Muscat time, choose five questions manually or automatically (by topic, category, difficulty, avoiding questions used in recent weeks, least-used first), preview with answers, publish, return to draft, close early, delete drafts, publish or hide results. Overlapping schedules are rejected.
 - Participants: name, email, verification status, registration date, quizzes, points, history, deletion.
 - CSV reports: participants, weekly results, individual answers, participation statistics, question-level performance.
 - Settings: reschedule the sample weeks from a chosen start date, grant or revoke administrators, audit log.
@@ -101,7 +101,7 @@ With the Supabase CLI you can run everything locally: `supabase start` applies t
 ## Security model in brief
 
 - The browser only ever has the Supabase publishable key. Client roles can only `SELECT`, and RLS limits that to the caller's own rows. Every write goes through validated database functions.
-- Correct answers live only in `question_answer_keys`, readable by administrators. Participants get questions through `get_attempt()`, which adds correctness, explanations and references only after the quiz closes. The build check fails if answer data ever lands in the bundle.
+- Correct answers live only in `question_answer_keys`, readable by administrators. Participants get questions through `get_attempt()`, which adds the score, correctness, explanations and references only after the quiz closes and its results are published (`weekly_quizzes.results_published_at`). Participants cannot read their own score from `quiz_attempts` before then either. The build check fails if answer data ever lands in the bundle.
 - Administrator rights come from `user_roles`, which no client can write, and every admin function checks it on the server.
 - Quiz open and close times are enforced in the database from the clock, so a stale status or a manipulated client cannot extend a quiz.
 - Questions are versioned and versions are immutable, so editing a question never changes past quizzes or results.

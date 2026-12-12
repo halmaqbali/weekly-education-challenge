@@ -88,7 +88,7 @@ export function HomePage() {
             <span className="inline-flex items-center rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-gold-400 ring-1 ring-white/25">{t('Free · 5 questions · Every week')}</span>
             <h1 className="mt-4 text-4xl font-extrabold leading-tight sm:text-5xl">{t('Weekly Education Knowledge Challenge')}</h1>
             <p className="mt-4 max-w-xl text-lg text-navy-100">
-              {t("Test and grow your knowledge of education, UNESCO's work and sustainable development. Answer five questions each week, see your score, and learn from clear explanations backed by official sources.")}
+              {t("Test and grow your knowledge of education, UNESCO's work and sustainable development. Answer five questions each week, see your score when results are published, and learn from clear explanations backed by official sources.")}
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <ButtonLink to="/register" size="lg" variant="gold">{t('Join the challenge')}</ButtonLink>
@@ -128,7 +128,7 @@ export function HomePage() {
               ['Register', 'Enter your name and email. No password needed.'],
               ['Verify', 'Click the secure link we email you.'],
               ['Answer', 'Five multiple-choice questions. Save and resume any time before closing.'],
-              ['Learn', 'Get your score right away, and full explanations once the week closes.'],
+              ['Learn', 'See your score and full explanations once the results are published.'],
             ].map(([title, text]) => [t(title!), t(text!)]).map(([title, text], i) => (
               <li key={title} className="relative ps-12">
                 <span className="absolute start-0 top-0 flex h-9 w-9 items-center justify-center rounded-full bg-teal-500 font-bold text-white">{i + 1}</span>

@@ -8,12 +8,13 @@ import { achievementName } from '../../i18n/content';
 export function ResultSummary({ name, quizTitle, score, maxScore = 5, submittedAt, newAchievements = [] }: {
   name: string;
   quizTitle: string;
-  score: number;
+  /** null while the results are not yet published. */
+  score: number | null;
   maxScore?: number;
   submittedAt?: string | null;
   newAchievements?: Array<{ code: string; name: string }>;
 }) {
-  const pct = percentage(score, maxScore);
+  const pct = score === null ? 0 : percentage(score, maxScore);
   const { t } = useI18n();
   const r = 52;
   const circumference = 2 * Math.PI * r;
@@ -22,6 +23,13 @@ export function ResultSummary({ name, quizTitle, score, maxScore = 5, submittedA
       <p className="text-sm font-semibold text-teal-600">{t('Challenge completed')}</p>
       <h1 className="mt-1 text-2xl font-bold text-navy-900">{t('Well done, {name}!', { name })}</h1>
       <p className="mt-1 text-slate-600">{quizTitle}</p>
+      {score === null ? (
+        <div className="mx-auto mt-6 flex max-w-md flex-col items-center gap-2 rounded-xl bg-surface p-5" data-testid="results-pending">
+          <Icon name="clock" className="h-8 w-8 text-brand-700" />
+          <p className="font-semibold text-navy-900">{t('Your answers have been received')}</p>
+          <p className="text-sm text-slate-600">{t('Your score will appear here once the results are published.')}</p>
+        </div>
+      ) : (
       <div className="relative mx-auto mt-6 h-36 w-36">
         <svg viewBox="0 0 120 120" className="h-36 w-36 -rotate-90" aria-hidden="true">
           <circle cx="60" cy="60" r={r} fill="none" stroke="#eef5fb" strokeWidth="12" />
@@ -34,8 +42,9 @@ export function ResultSummary({ name, quizTitle, score, maxScore = 5, submittedA
           <span className="text-sm font-semibold text-slate-500">{pct}%</span>
         </div>
       </div>
+      )}
       <div className="mt-4 flex justify-center"><Badge tone="green"><Icon name="check" className="h-3.5 w-3.5" /> {t('Submitted')}</Badge></div>
-      <p className="mx-auto mt-4 max-w-md text-navy-800">{motivationalMessage(score)}</p>
+      {score !== null && <p className="mx-auto mt-4 max-w-md text-navy-800">{motivationalMessage(score)}</p>}
       {submittedAt && <p className="mt-2 text-xs text-slate-500">{t('Submitted {date}', { date: formatDateTime(submittedAt) })}</p>}
       {newAchievements.length > 0 && (
         <div className="mt-6 rounded-xl bg-teal-50 p-4">
